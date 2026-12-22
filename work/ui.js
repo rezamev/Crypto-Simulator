@@ -24,7 +24,7 @@ function setSpeed(n){if(n)previous=n;speed=n;each('[data-speed]',b=>{b.classList
 function overview(){
 $('clock').innerHTML=icon('clock',15)+'<small>'+day(s.t)+'</small>'+time(s.t);
 let pnl=value()-s.initial,next=missions.find((m,k)=>!s.done.includes(k));
-$('assets').innerHTML=[['账户总资产 (USDT)',num(value()),''],['可用资金 (USDT)',num(free()),''],['累计盈亏 (USDT)',signed(pnl),color(pnl)],['粉丝数量',num(s.followers,0),'']].map(([label,v,c],i)=>'<div><small>'+(i===0?icon('wallet',14):i===3?icon('user',14):'')+label+'</small><strong class="'+c+'">'+v+'</strong></div>').join('')+'<button class="goal" data-act="goals"><i>'+icon('cup',22)+'</i><div><small>成长目标　'+s.done.length+' / '+missions.length+'</small><b>'+(next?next[0]:'全部达成')+'</b></div>'+icon('next',16)+'</button>'
+$('assets').innerHTML=[['账户净资产 (USDT)',num(value()),value()<0?'down':''],[s.cash<0?'现金余额 (USDT)':'可用资金 (USDT)',num(s.cash<0?s.cash:free()),s.cash<0?'down':''],['累计盈亏 (USDT)',signed(pnl),color(pnl)],['粉丝数量',num(s.followers,0),'']].map(([label,v,c],i)=>'<div><small>'+(i===0?icon('wallet',14):i===3?icon('user',14):'')+label+'</small><strong class="'+c+'">'+v+'</strong></div>').join('')+'<button class="goal" data-act="goals"><i>'+icon('cup',22)+'</i><div><small>成长目标　'+s.done.length+' / '+missions.length+'</small><b>'+(next?next[0]:'全部达成')+'</b></div>'+icon('next',16)+'</button>'
 }
 function renderPairs(){
 let list=coins.map((a,i)=>i);if(sort)list.sort((a,b)=>sort*(change(s.coins[b])-change(s.coins[a])));
@@ -106,7 +106,7 @@ function contractLedger(){
 }
 function tradeCells(o){
  const isContract=o.type==='合约';
- const name=isContract?'<span class="'+color(o.dir)+'">'+(o.action==='强平'?'强平':o.action)+direction(o.dir)+' '+o.lev+'×</span>':side(o);
+ const name=o.type==='还贷'?'<span class="down">还贷卖出</span>':isContract?'<span class="'+color(o.dir)+'">'+(o.action==='强平'?'强平':o.action)+direction(o.dir)+' '+o.lev+'×</span>':side(o);
  return [stamp(o.t),coins[o.i][0],name,price(o.p),qty(o.q),num(isContract?o.paid:o.cost*fee,4),!isContract&&o.buy?'—':money(o.pnl)]
 }
 function renderLedger(){
@@ -118,5 +118,5 @@ $(page===2?'portfolioLedger':'ledger').innerHTML=html
 }
 function wire(){
 let el=$('stream'),top=el.firstChild?.scrollTop||0;
-el.innerHTML='<div>'+s.news.slice(0,10).map((n,k)=>'<button class="newsitem" data-news="'+k+'"><small>'+stamp(n.t)+'<b class="'+color(n.dir)+'">'+(n.dir>0?'▲ 利好':'▼ 利空')+'</b>'+n.kind+'</small><p>'+escapeText(n.title)+'</p></button>').join('')+'</div>';el.firstChild.scrollTop=top
+el.innerHTML='<div>'+s.news.slice(0,10).map((n,k)=>'<button class="newsitem" data-news="'+k+'"><small>'+stamp(n.t)+'<b class="'+color(n.dir)+'">'+(n.dir>0?'▲ 利好':'▼ 利空')+'</b>'+newsCategory(n)+'</small><p>'+escapeText(n.title)+'</p></button>').join('')+'</div>';el.firstChild.scrollTop=top
 }

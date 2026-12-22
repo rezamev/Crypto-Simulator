@@ -1,8 +1,8 @@
 const fs=require('fs'),assert=require('node:assert/strict');
-const engine=fs.readFileSync('work/engine.js','utf8');
+const engine=['engine','loans','events'].map(n=>fs.readFileSync('work/'+n+'.js','utf8')).join('\n');
 eval(engine+`
 function signal(){}
-createGame();s.seed=1273534;
+createGame(42);s.seed=1273534;
 for(let k=0;k<16000;k++){
  if(k%3===0){
  let i=Math.floor(rand()*8),buy=rand()<.52,frac=rand()<.14?1:rand(),lim=rand()<.32?s.coins[i].p*(1+(rand()-.5)*.04):0;

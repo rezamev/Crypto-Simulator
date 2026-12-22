@@ -1,0 +1,37 @@
+.bill{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 var(--gap);padding:11px 18px;background:#142824;color:#b2dacf;border:1px solid #20443b;border-radius:10px;font-size:13px}
+.bill.alert,.creditStatus.risk{color:#ffc797;background:#2c221e;border-color:#553827}
+.bill button{white-space:nowrap}
+.bill strong{color:white}
+.creditCards{display:grid;grid-template-columns:1.14fr 1fr 1fr;gap:var(--gap)}
+.creditCards>.card{padding:clamp(16px,1.65vw,28px)}
+.creditCards h2{font-size:17px}
+.creditLabel{font-size:12px;color:var(--green);background:#193631;padding:4px 9px;border-radius:6px}
+.creditLabel.down{background:#38232f}
+.limitCard{display:flex;flex-direction:column;background:radial-gradient(ellipse at 97% 0,#18413a88,transparent 60%),var(--panel)}
+.creditNumber{font-weight:650;font-size:clamp(26px,2.6vw,43px);margin:23px 0 18px;line-height:1.2}
+.creditNumber small{letter-spacing:1px}
+.creditBar{height:8px;background:#293949;overflow:hidden;border-radius:5px;margin-top:10px}
+.creditBar div{background:var(--gold);height:100%}
+.creditCards p{font-size:13px;color:#a9b9cc;line-height:1.75;margin-top:6px}
+.limitCard p{margin:18px 0 25px}
+.limitCard .row{margin:auto 0 0}
+.billRow{font-size:13px;margin-top:14px;gap:10px}
+.billRow span{color:var(--muted)}
+.creditStatus{border-radius:7px;background:#192531;font-size:12px;color:#b7c6dc;padding:11px 13px;line-height:1.6;margin-top:18px}
+.termsCard h3{font-size:13px;margin-top:14px;color:#d3deee}
+.creditHistory{margin-top:var(--gap)}
+#creditRows{max-height:400px;overflow:auto;min-height:130px}
+#creditRows table{font-size:13px}
+#creditRows td,#creditRows th{padding:14px 20px}
+#creditRows th{background:#18212d}
+#loanForm .loanInput{display:flex;align-items:center;gap:14px;background:var(--bg);margin:12px 0 6px;border:1px solid #334055;border-radius:8px;padding-right:14px}
+#loanForm .loanInput:focus-within{border-color:var(--green)}
+#loanForm .loanInput input{min-width:0;background:none;border:0;font-size:16px}
+.loanInput button{font-size:13px;color:var(--green);white-space:nowrap}
+#loanForm label{display:block;margin-top:14px;font-size:13px}
+#loanForm select{margin-top:8px}
+#loanDetails{margin:20px 0}
+@media(max-width:1120px){nav{gap:17px}.creditCards{grid-template-columns:1fr 1fr}.termsCard{grid-column:1/-1}.termsCard h3{margin-top:10px}}
+@media(max-width:970px){.creditCards{grid-template-columns:1fr}.bill{align-items:flex-start;flex-wrap:wrap}.limitCard .row>*{min-width:0}}
+@media(max-width:735px){nav{gap:12px}#clock small{display:none}#clock{gap:4px}.bill{padding:10px 12px;font-size:12px}.creditLabel{font-size:11px}.creditNumber{margin:14px 0}.creditCards p{font-size:12px}.creditHistory .head{min-height:50px}.feed .line{flex-wrap:wrap;gap:6px}.feed b{font-size:12px}}
+@media(max-width:400px){nav{gap:10px}nav button{font-size:12px}#clock svg{display:none}}

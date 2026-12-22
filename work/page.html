@@ -2,16 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>潮汐交易所 · TIDAL | 单机模拟市场</title>
+<title>币圈模拟器 | 单机模拟市场</title>
 <style>/*style*/</style></head>
 <body>
 <header><div class="wrap top">
-<div class="brand"><svg viewBox="0 0 40 40" width="37" height="37" fill="currentColor"><path d="M2 16 12 6h25L27 16zM2 27l8-8h21l-8 8zm0 8 5-5h13l-5 5z"/></svg>潮汐交易所</div>
-<nav id="nav"><button class="on" data-page="0">行情交易</button><button data-page="1">舆论广场</button><button data-page="2">我的资产</button></nav>
+<div class="brand"><svg viewBox="0 0 40 40" width="37" height="37" fill="currentColor"><path d="M2 16 12 6h25L27 16zM2 27l8-8h21l-8 8zm0 8 5-5h13l-5 5z"/></svg>币圈模拟器</div>
+<nav id="nav"><button class="on" data-page="0">行情交易</button><button data-page="1">舆论广场</button><button data-page="2">我的资产</button><button data-page="3" id="creditNav">借贷</button></nav>
 <div class="controls"><span id="clock"></span><div class="switch" id="speed"><button data-speed="0" title="暂停或继续" aria-label="暂停或继续"></button><button class="on" data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="20">20×</button></div><button class="icon" data-act="help" title="游戏说明"></button><button class="icon" data-act="settings" title="存档与设置"></button></div>
 </div></header>
 <main class="wrap">
 <section class="card assets" id="assets"></section>
+<div id="bill" hidden></div>
 <div id="terminal">
 <div class="left card">
 <div class="head"><h2>交易市场</h2><button class="icon" data-act="sort" title="切换涨跌幅排序"></button></div>
@@ -53,7 +54,8 @@
 </div>
 <section id="community" hidden></section>
 <section id="portfolio" hidden></section>
-<footer><span><i class="dot"></i>单机模拟 &nbsp; · &nbsp; 虚拟资产，不接入真实交易</span><span id="saveState">本机自动存档</span></footer>
+<section id="credit" hidden></section>
+<footer><span><i class="dot"></i>单机模拟 · 行情和新闻均为虚构</span><span id="saveState">本机自动存档</span></footer>
 </main>
 <dialog id="popup"><div class="head"><h2 id="dialogTitle"></h2><button class="icon" data-act="close" aria-label="关闭">✕</button></div><div id="dialogBody"></div></dialog>
 <input type="file" id="loadFile" hidden accept=".json"><div id="toast" role="status"></div>
