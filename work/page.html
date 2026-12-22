@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>潮汐交易所 · TIDAL | 单机模拟市场</title>
+<style>/*style*/</style></head>
+<body>
+<header><div class="wrap top">
+<div class="brand"><svg viewBox="0 0 40 40" width="37" height="37" fill="currentColor"><path d="M2 16 12 6h25L27 16zM2 27l8-8h21l-8 8zm0 8 5-5h13l-5 5z"/></svg>潮汐交易所</div>
+<nav id="nav"><button class="on" data-page="0">行情交易</button><button data-page="1">舆论广场</button><button data-page="2">我的资产</button></nav>
+<div class="controls"><span id="clock"></span><div class="switch" id="speed"><button data-speed="0" title="暂停或继续" aria-label="暂停或继续"></button><button class="on" data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="20">20×</button></div><button class="icon" data-act="help" title="游戏说明"></button><button class="icon" data-act="settings" title="存档与设置"></button></div>
+</div></header>
+<main class="wrap">
+<section class="card assets" id="assets"></section>
+<div id="terminal">
+<div class="left card">
+<div class="head"><h2>交易市场</h2><button class="icon" data-act="sort" title="切换涨跌幅排序"></button></div>
+<div class="coinrow labels"><span>币种</span><span>最新价</span><span id="sortLabel">24h 涨跌</span></div>
+<div id="pairs"></div><div id="sentiment"></div>
+</div>
+<div class="mid">
+<section class="card chart">
+<div id="pairInfo"></div>
+<div class="tools"><div class="periods" id="periods"><button data-period="1">1分</button><button data-period="5" class="on">5分</button><button data-period="15">15分</button><button data-period="60">1小时</button></div>
+<div class="chartbtn"><button data-act="plot" title="切换为折线图" class="icon"></button><button data-act="ma" class="on">MA</button><button data-act="full" title="放大图表" class="icon"></button></div></div>
+<div class="canvas"><canvas id="graph" aria-label="可缩放的币价和成交量图表"></canvas><div id="legend"></div><div id="tooltip" hidden></div><button id="latest" data-act="latest" hidden>回到最新</button></div>
+</section>
+<section class="card ledger"><div id="ledgerTabs" class="tabs"></div><div class="scroll" id="ledger"></div></section>
+</div>
+<div class="right">
+<section class="card ticket">
+<div class="head"><h2>现货交易</h2><button class="mutelink" data-act="book">盘口深度 <span>›</span></button></div>
+<div class="sides"><button data-buy="1" class="active">买入</button><button data-buy="0">卖出</button></div>
+<div class="types"><button class="on" data-limit="0">市价单</button><button data-limit="1">限价单</button></div>
+<div class="line small"><span id="freeTitle">可用资金</span><span id="free"></span></div>
+<form id="trade" autocomplete="off">
+<label class="field" id="limitRow" hidden><span>限价</span><input type="number" inputmode="decimal" step="any" id="limit" aria-label="委托价格" placeholder="0.00"><b>USDT</b></label>
+<label class="field"><span id="amountLabel">金额</span><input type="number" step="any" inputmode="decimal" id="amount" placeholder="0.00" aria-label="交易金额或数量"><b id="unit">USDT</b></label>
+<div class="portion"><button type="button" data-pct="25">25%</button><button type="button" data-pct="50">50%</button><button type="button" data-pct="75">75%</button><button type="button" data-pct="100">100%</button></div>
+<div id="estimate"></div><button class="cta" id="submit">买入 BTC</button>
+</form>
+</section>
+<section class="card wire">
+<div class="head"><h2><i class="dot"></i>市场快讯</h2><button class="mutelink" data-page="1">全部 <span>›</span></button></div>
+<div id="stream"></div><button class="publish" data-act="post">＋ 发布观点</button>
+</section>
+</div>
+</div>
+<section id="community" hidden></section>
+<section id="portfolio" hidden></section>
+<footer><span><i class="dot"></i>单机模拟 &nbsp; · &nbsp; 虚拟资产，不接入真实交易</span><span id="saveState">本机自动存档</span></footer>
+</main>
+<dialog id="popup"><div class="head"><h2 id="dialogTitle"></h2><button class="icon" data-act="close" aria-label="关闭">✕</button></div><div id="dialogBody"></div></dialog>
+<input type="file" id="loadFile" hidden accept=".json"><div id="toast" role="status"></div>
+<script>/*engine*/</script>
+<script>/*app*/</script></body></html>
