@@ -1,14 +1,19 @@
-const KEY='tidal.sim.v1';
+const KEY='tidal.sim.v2',LEGACY='tidal.sim.v1';
 function pack(){
 return JSON.stringify({...s,coins:s.coins.map(c=>({...c,bars:c.bars.map(b=>b.map((v,i)=>i===4?Math.round(v):+v.toPrecision(10)))}))})
 }
 function valid(a){
-if(!a||a.version!==1||a.coins?.length!==8||!Number.isSafeInteger(a.t)||a.t<0)return false;
+if(!a||![1,2].includes(a.version)||a.coins?.length!==8||!Number.isSafeInteger(a.t)||a.t<0)return false;
+if(a.version===1){a.initial=10000;a.positions=[];a.version=2}
 const nums=(o,keys)=>keys.split(' ').every(k=>Number.isFinite(o[k]));
 if(!nums(a,'seed cash followers rep t cycle market next nextID')||a.cash<0||!nums(a.stats,'fees real trades hits posts'))return false;
 if(!a.coins.every(c=>nums(c,'p q cost heat shock trend')&&c.p>0&&c.q>=0&&c.cost>=0&&c.bars.length===Math.min(3419+a.t,3420)&&c.bars.every(b=>Array.isArray(b)&&b.length===5&&b.every(Number.isFinite))))return false;
 if(!a.done.every(i=>Number.isInteger(i)&&missions[i])||!a.equity.every(Number.isFinite))return false;
 const symbol=o=>Number.isInteger(o.i)&&o.i>=0&&o.i<8;
+if(![10000,START].includes(a.initial)||!Array.isArray(a.positions)||a.positions.length>50)return false;
+if(!a.positions.every(p=>symbol(p)&&nums(p,'id dir entry margin lev t')&&Number.isSafeInteger(p.id)&&p.id>0&&p.id<a.nextID&&[1,-1].includes(p.dir)&&Number.isInteger(p.lev)&&p.lev>=1&&p.lev<=30&&p.entry>0&&p.margin>0&&Number.isFinite(sizeOf(p)*a.coins[p.i].p)))return false;
+if(new Set(a.positions.map(p=>p.id)).size!==a.positions.length)return false;
+if(!a.trades.every(o=>o.type!=='合约'||(['开','平','强平'].includes(o.action)&&[1,-1].includes(o.dir)&&Number.isInteger(o.lev)&&o.lev>=1&&o.lev<=30&&Number.isFinite(o.paid))))return false;
 if(!a.orders.every(o=>symbol(o)&&nums(o,'q p t id')&&o.q>0&&o.p>0&&typeof o.buy==='boolean')||!a.trades.every(o=>symbol(o)&&nums(o,'q p t cost pnl')))return false;
 if(!a.posts.every(o=>symbol(o)&&nums(o,'t dir reach agree buyers seen acted p flow res')&&(!o.res||nums(o,'gain return'))&&typeof o.body==='string'))return false;
 if(!a.posts.every(o=>Array.isArray(o.groups)&&o.groups.length===3&&o.groups.every(g=>nums(g,'reads yes total size pace seen acted')&&g.pace>0)))return false;
@@ -23,12 +28,12 @@ try{localStorage.setItem(KEY,pack());$('saveState').textContent='✓ 已存至�
 catch{$('saveState').textContent='无法自动存档，请在设置中导出';saveFailed=true}
 }
 function load(){
-try{const json=localStorage.getItem(KEY);if(json){let a=JSON.parse(json);if(!valid(a))throw Error();s=a;return}}
+try{const json=localStorage.getItem(KEY)??localStorage.getItem(LEGACY);if(json){let a=JSON.parse(json);if(!valid(a))throw Error();s=a;return}}
 catch{saveFailed=true;$('saveState').textContent='无法读取本机存档，请导出备份'}
 createGame()
 }
-function settings(){show('settings','存档与设置','<h3>本机单机版　v1.0</h3><p>游戏每 15 秒、交易后与关闭时自动保存。存档仅保存在此浏览器，移动文件或清除浏览数据前请导出备份。</p><div class="row"><button class="secondary" data-act="export">导出存档</button><button class="secondary" data-act="import">导入存档</button></div><p id="feedback"></p><h3>重新开局</h3><p>重置资金、市场时间、持仓和所有社交记录。</p><button class="secondary down" data-act="reset">重新开局</button>')}
-function restart(data){s=data;if(!s)createGame();active=0;sort=offset=filter=ledger=0;buy=true;limit=false;closeModal();setSpeed(1);setTrade();goto(0);save()}
+function settings(){show('settings','存档与设置','<h3>本机单机版　v1.1.0</h3><p>游戏每 15 秒、交易后与关闭时自动保存。存档仅保存在此浏览器，移动文件或清除浏览数据前请导出备份。</p><div class="row"><button class="secondary" data-act="export">导出存档</button><button class="secondary" data-act="import">导入存档</button></div><p id="feedback"></p><h3>重新开局</h3><p>新开局为 100,000 USDT、0 粉丝。此操作将清空持仓、订单和社交记录。</p><button class="secondary down" data-act="reset">重新开局</button>')}
+function restart(data){s=data;if(!s)createGame();active=0;sort=offset=filter=ledger=0;buy=true;limit=false;contract=false;lev=1;closeModal();setSpeed(1);setTrade();goto(0);save()}
 let pending;
 $('loadFile').onchange=async e=>{
 const file=e.target.files[0];if(!file)return;e.target.value='';
@@ -51,12 +56,13 @@ page=n;each('nav button',el=>el.classList.toggle('on',+el.dataset.page===n));
 ['terminal','community','portfolio'].forEach((id,k)=>$(id).hidden=n!==k);paint();window.scrollTo(0,0)
 }
 function choose(i,selling=false){
-active=i;offset=0;buy=!selling;setTrade();closeModal();
+active=i;offset=0;buy=!selling;if(selling)contract=false;setTrade();closeModal();
 if(page)goto(0);else paint();
 if(selling||innerWidth<735)document.querySelector(selling?'.ticket':'.chart').scrollIntoView({block:'nearest'})
 }
 const actions={
 help,settings,post,close:closeModal,
+rules:()=>show('rules','逐仓合约规则','<h3>市价开仓，按最新价结算</h3><p>做多在上涨时盈利，做空在下跌时盈利。合约不需要先买入现货。仓位价值等于保证金乘以杠杆。每笔交易独立结算，调整倍数只影响下次开仓。</p><h3>手续费与强平</h3><p>开仓和平仓各收成交额的 0.1%。保证金加浮动盈亏降至开仓价值的 0.5% 时触发强平。系统按每分钟收盘价和现货实际成交价检查，跳空时最多损失该笔保证金及已付开仓费。</p><p>未计资金费率和合约滑点。所有数值仅用于游戏模拟。</p><button class="cta" data-act="close">知道了</button>'),
 sort:()=>{sort=sort===0?1:sort===1?-1:0;renderPairs()},
 goals:()=>show('goals','成长目标 · '+s.done.length+' / '+missions.length,goals()),
 book:()=>show('depth',coins[active][0]+' / USDT · 盘口深度',depth()),
@@ -77,9 +83,17 @@ else if('page' in d){filter=0;goto(+d.page)}
 else if('speed' in d)setSpeed(+d.speed||(!speed?previous:0));
 else if('coin' in d)choose(+d.coin);
 else if('sell' in d)choose(+d.sell,true);
+else if('mode' in d){contract=!!+d.mode;buy=true;limit=false;ledger=contract?3:0;setTrade();renderLedger()}
+else if('lev' in d)changeLeverage(+d.lev);
+else if('exit' in d)exitDialog(+d.exit);
+else if('part' in d){
+ const pos=s.positions.find(p=>p.id===+d.id);closeModal();
+ if(!pos)return signal('该仓位已结算');
+ const gain=settle(pos,+d.part);evaluate();paint();save();signal('已平仓 · 本次结算 '+signed(gain)+' U')
+}
 else if('buy' in d){buy=!!+d.buy;setTrade()}
 else if('limit' in d){limit=!!+d.limit;setTrade()}
-else if('pct' in d){selectedPct=+d.pct;const m=free(buy?-1:active)/(buy?1+fee:1);$('amount').value=selectedPct===100&&!buy?m:Math.floor(m*selectedPct/100*(buy?100:1e8))/(buy?100:1e8);estimate()}
+else if('pct' in d)fraction(+d.pct);
 else if('ledger' in d){ledger=+d.ledger;renderLedger()}
 else if('period' in d){period=+d.period;offset=0;each('[data-period]',el=>el.classList.toggle('on',el===b));chart()}
 else if('cancel' in d){s.orders=s.orders.filter(o=>o.id!==+d.cancel);paint();save();signal('已撤单，冻结资产已释放')}
@@ -89,6 +103,11 @@ else if('news' in d){const n=s.news[+d.news];show('news',n.kind,'<p>'+tag(n.dir,
 $('amount').oninput=()=>{selectedPct=0;estimate()};$('limit').oninput=estimate;
 $('trade').onsubmit=e=>{
 e.preventDefault();
+if(contract){
+ const msg=openPosition(active,buy?1:-1,lev,+$('amount').value);
+ if(msg)return signal(msg);
+ ledger=3;setTrade();paint();save();signal(coins[active][0]+' · '+lev+'× '+(buy?'多':'空')+'仓已开');return
+}
 if(limit&&!(+$('limit').value>0))return signal('请输入有效限价');
 const before=s.stats.trades,old=s.done.length,error=order(active,buy,+$('amount').value,limit?+$('limit').value:0);
 if(error)return signal(error);
@@ -98,6 +117,9 @@ signal((filled?(buy?'买入':'卖出')+coins[active][0]+' 成交 · 均价 '+pri
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal)document.querySelector('.chart').classList.remove('big')});
 each('.icon[data-act]',b=>{if(icons[b.dataset.act]){b.innerHTML=icon(b.dataset.act);b.setAttribute('aria-label',b.title)}});
+$('levRange').oninput=e=>changeLeverage(+e.target.value);
+$('levSelect').innerHTML=Array.from({length:30},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'×</option>').join('');
+$('levSelect').onchange=e=>changeLeverage(+e.target.value);
 load();setSpeed(1);setTrade();paint();
 if(!saveFailed)save();
 let millis=0,pressing=false;
@@ -106,7 +128,7 @@ window.addEventListener('pointerup',()=>pressing=false);
 window.addEventListener('blur',()=>pressing=false);
 window.addEventListener('pointercancel',()=>pressing=false);
 setInterval(()=>{
-if(document.hidden||!speed||pressing||stale||['reset','settings','import','help','goals'].includes(modal))return;
+if(document.hidden||!speed||pressing||stale||['reset','settings','import','help','goals','exit','rules'].includes(modal))return;
 millis+=250*speed;if(millis<1000)return;
 while(millis>=1000){advance();millis-=1000}
 dirty=true;paint()

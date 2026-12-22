@@ -86,5 +86,5 @@ new ResizeObserver(chart).observe(canvas);
 function curve(){
 const {g,w,h}=ctxFor($('curve')),a=[...s.equity,value()],lo=Math.min(...a)-1,hi=Math.max(...a)+1;
 [hi,(hi+lo)/2,lo].forEach((v,k)=>{const y=12+k*(h-24)/2;series(g,[[0,y],[w-85,y]],grid);g.fillStyle=muted;g.fillText(num(v),w-80,y)});
-series(g,a.map((v,k)=>[k/(a.length-1)*(w-86),12+(hi-v)/(hi-lo)*(h-24)]),value()>=10000?green:red,2,h)
+series(g,a.map((v,k)=>[k/(a.length-1)*(w-86),12+(hi-v)/(hi-lo)*(h-24)]),value()>=s.initial?green:red,2,h)
 }

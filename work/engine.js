@@ -8,16 +8,61 @@ const coins=[
 ['NOVA','新星',4.761,'#ff6987',2.1,2400],
 ['MOON','月影',0.006381,'#a59aff',2.4,1450]
 ];
-const fee=.001,cap=(n,a,b)=>Math.max(a,Math.min(n,b)),sum=arr=>arr.reduce((a,b)=>a+b,0);
+const START=100000, maintenance=.005, fee=.001,cap=(n,a,b)=>Math.max(a,Math.min(n,b)),sum=arr=>arr.reduce((a,b)=>a+b,0);
 let s;
 function rand(){s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0;return s.seed/4294967296}
 const noise=()=> (rand()+rand()+rand()+rand()-2)*1.73,pick=a=>a[Math.floor(rand()*a.length)],now=()=>s.t+3420;
-const last=a=>a[a.length-1],value=()=>s.cash+sum(s.coins.map(c=>c.q*c.p)),floating=()=>sum(s.coins.map(c=>c.q*c.p-c.cost));
+const last=a=>a[a.length-1],value=()=>s.cash+sum(s.coins.map(c=>c.q*c.p))+marginUsed()+contractPnl(),floating=()=>sum(s.coins.map(c=>c.q*c.p-c.cost))+contractPnl();
 function locked(i=-1){return sum(s.orders.filter(o=>i<0?o.buy:!o.buy&&o.i===i).map(o=>o.q*(o.buy?o.p*(1+fee):1)))}
 const free=(i=-1)=>Math.max(0,(i<0?s.cash:s.coins[i].q)-locked(i));
+// Linear contracts settle against the last price. Margin is isolated from the spot wallet.
+const marginUsed=()=>sum(s.positions.map(p=>p.margin));
+const sizeOf=p=>p.margin*p.lev/p.entry;
+const unrealized=p=>p.dir*(s.coins[p.i].p-p.entry)*sizeOf(p);
+const contractPnl=()=>sum(s.positions.map(unrealized));
+const liquidation=p=>p.entry*(1-p.dir*(1/p.lev-maintenance));
+const direction=dir=>dir===1?'多':'空';
+function logContract(p,action,amount,paid,pnl){
+ const mark=s.coins[p.i].p;
+ s.stats.fees+=paid;s.stats.trades++;s.stats.real+=pnl;
+ s.trades.unshift({i:p.i,t:s.t,q:amount,p:mark,cost:amount*mark,buy:(action==='开')===(p.dir===1),
+  type:'合约',action,dir:p.dir,lev:p.lev,paid,pnl});
+ s.trades.length=Math.min(s.trades.length,200);
+}
+function openPosition(i,dir,lev,margin){
+ if(!Number.isInteger(i)||!s.coins[i]||![1,-1].includes(dir))return '请选择方向和币种';
+ if(!Number.isInteger(lev)||lev<1||lev>30)return '请选择 1× 至 30× 的整数杠杆';
+ if(!Number.isFinite(margin)||margin<1)return '最低保证金为 1 USDT';
+ const paid=margin*lev*fee;
+ if(margin+paid>free()+1e-9)return '可用资金不足，需预留开仓手续费';
+ if(s.positions.length>=50)return '最多同时持有 50 笔合约';
+ const p={i,dir,lev,margin,entry:s.coins[i].p,t:s.t,id:s.nextID++};
+ s.cash=Math.max(0,s.cash-margin-paid);s.positions.unshift(p);
+ logContract(p,'开',sizeOf(p),paid,-paid);evaluate();return ''
+}
+function settle(p,part,forced=false){
+ const idx=s.positions.indexOf(p);
+ if(idx===-1||![.25,.5,1].includes(part))return;
+ const margin=p.margin*part,amount=sizeOf(p)*part,mark=s.coins[p.i].p;
+ const gross=Math.max(0,margin+unrealized(p)*part);
+ const paid=Math.min(gross,amount*mark*fee),net=gross-paid;
+ s.cash+=net;
+ if(part===1)s.positions.splice(idx,1);else p.margin-=margin;
+ logContract(p,forced?'强平':'平',amount,paid,net-margin);
+ return net-margin
+}
+function checkMargin(i){
+ for(const p of [...s.positions]){
+  if(i!==undefined&&p.i!==i)continue;
+  if((s.coins[p.i].p-liquidation(p))*p.dir<=0){
+   const realized=settle(p,1,true);
+   signal(coins[p.i][0]+' '+p.lev+'× '+direction(p.dir)+'仓已强平，结算 '+realized.toFixed(2)+' U')
+  }
+ }
+}
 function change(c){return (c.p/c.bars[Math.max(0,c.bars.length-1441)][3]-1)*100}
 function createGame(){
-s={version:1,seed:46,t:-3419,cash:10000,followers:320,rep:60,orders:[],trades:[],news:[],posts:[],events:[],next:25,nextID:1,done:[],equity:[10000],stats:{fees:0,real:0,trades:0,hits:0,posts:0},cycle:0,market:0,coins:coins.map(a=>({p:a[2],q:0,cost:0,bars:[],trend:0,shock:0,heat:0}))};
+s={version:2,initial:START,seed:46,t:-3419,cash:START,followers:0,positions:[],rep:60,orders:[],trades:[],news:[],posts:[],events:[],next:25,nextID:1,done:[],equity:[START],stats:{fees:0,real:0,trades:0,hits:0,posts:0},cycle:0,market:0,coins:coins.map(a=>({p:a[2],q:0,cost:0,bars:[],trend:0,shock:0,heat:0}))};
 while(s.t<0) advance(true);
 s.seed=(Date.now()^s.seed)>>>0;
 news(2,'多家基金将 SOL 纳入新一期观察名单',1,0.7,-24,'机构动态');
@@ -43,7 +88,7 @@ return {p,q,total,avg:q?total/q:0,complete:left<=Math.max(1e-8,qty*1e-10)}
 }
 function record(i,price,vol){
 const c=s.coins[i],bar=last(c.bars);
-c.p=bar[3]=price;bar[1]=Math.max(bar[1],price);bar[2]=Math.min(bar[2],price);bar[4]+=vol;
+c.p=bar[3]=price;bar[1]=Math.max(bar[1],price);bar[2]=Math.min(bar[2],price);bar[4]+=vol;checkMargin(i);
 }
 function fill(i,buy,f,type){
 const c=s.coins[i],paid=f.total*fee;
@@ -167,7 +212,7 @@ if(dt>=60){
  const r=(s.coins[p.i].p/p.p-1)*100; p.return=r;
  p.res=r*p.dir>=.1?1:r*p.dir<=-.1?-1:2;
  p.gain=p.res===1?Math.ceil(p.reach*.14):p.res===-1?-Math.ceil(s.followers*.045):0;
- s.followers=cap(s.followers+p.gain,20,1000000);s.rep=cap(s.rep+(p.res===1?4:p.res===-1?-3:0),0,100);
+ s.followers=cap(s.followers+p.gain,0,1000000);s.rep=cap(s.rep+(p.res===1?4:p.res===-1?-3:0),0,100);
  if(p.res===1)s.stats.hits++;
  signal(coins[p.i][0]+' 观点结算 · '+(p.res===1?'方向正确，粉丝 +'+p.gain:p.res===2?'横盘，声望不变':'方向相反，信誉 -3'))
 }
@@ -177,9 +222,9 @@ const missions=[
 ['在广场发布一条观点',()=>s.stats.posts>0,150],
 ['成功预测一次走势',()=>s.stats.hits>0,250],
 ['累计已实现盈利达到 100 U',()=>s.stats.real>=100,400],
-['账户总资产达到 12,000 U',()=>value()>=12000,800],
+['账户总资产增长 20%',()=>value()>=s.initial*1.2,800],
 ['关注者达到 3,000 人',()=>s.followers>=3000,1000],
-['账户总资产达到 20,000 U',()=>value()>=20000,2000]];
+['账户总资产翻倍',()=>value()>=s.initial*2,2000]];
 function evaluate(){missions.forEach(([label,test,bonus],k)=>{if(!s.done.includes(k)&&test()){s.done.push(k);s.followers+=bonus;signal('达成目标 · '+label+'，粉丝 +'+bonus)}})}
 function advance(pre=false){
 s.t++;
@@ -209,6 +254,6 @@ s.coins.forEach((c,i)=>{
  c.bars.push([p,Math.max(end,p)+rand()*w,Math.min(p,end)-rand()*w,end,amount]);
  c.p=end;if(c.bars.length>3420)c.bars.shift()
 });
-if(!pre){match();evaluate();if(s.t%5===0){s.equity.push(value());if(s.equity.length>288)s.equity.shift()}}
+if(!pre){checkMargin();match();evaluate();if(s.t%5===0){s.equity.push(value());if(s.equity.length>288)s.equity.shift()}}
 }
 function mood(){return Math.round(cap(50+sum(s.coins.map(c=>change(c)*1.15+c.heat*.65))/8,1,99))}

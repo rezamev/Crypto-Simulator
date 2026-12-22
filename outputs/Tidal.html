@@ -187,6 +187,32 @@ button.coinrow{min-height:46px}#sentiment{margin-top:7px;padding:12px 0}
 .reactions>div{padding:13px;background:#192330;border-radius:8px}
 .reactions b{font-size:13px}.reactions p{font-size:12px}.reactions small{font-size:11px}
 @media(max-width:1150px){.reactions{grid-template-columns:1fr}.reactions p{margin-top:4px}}
+.mode{display:flex;gap:16px;height:100%;align-items:center}
+.mode button{font-size:15px;color:var(--muted);font-weight:600}
+.mode button.on{color:var(--text)!important}
+.mode button.on:before{content:'';display:inline-block;width:4px;height:13px;border-radius:3px;background:var(--green);margin-right:6px;vertical-align:-1px}
+#leverage{padding:11px 0 10px;margin-bottom:10px;border-bottom:1px solid var(--line);font-size:13px}
+#levSelect{font-weight:600;color:var(--gold);padding:2px 6px;border-radius:5px;background:#302a21;border:1px solid #544331;cursor:pointer}
+#levRange{width:100%;height:5px;margin:14px 0 8px;appearance:none;background:linear-gradient(to right,var(--green) var(--fill),#354359 var(--fill));border-radius:4px;display:block;cursor:pointer}
+#levRange::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:#14292a;border-radius:50%;border:3px solid var(--green)}
+.ticks button{font-size:11px;color:var(--muted);padding:3px 0}
+.warning{color:var(--gold)!important}
+.position b{font-size:11px;margin-left:4px}
+.exit{color:var(--green);background:#173732;padding:5px 9px;border-radius:5px}
+.settleLine{padding:7px 0;border-bottom:1px solid var(--line)}
+.ledger table:has(.exit) :is(th,td):last-child{position:sticky;right:0;background:var(--panel);box-shadow:-5px 0 8px -6px #0009}
+@media(min-width:971px) and (max-height:840px){
+ #terminal:has(.contract) .chart{min-height:365px}
+ #terminal:has(.contract) .canvas{min-height:205px}
+ #terminal:has(.contract) .wire{min-height:171px}
+ #terminal:has(.contract) .ledger{height:191px}
+ #terminal:has(.contract) .ledger :is(td,th){padding-top:6px;padding-bottom:6px}
+ #leverage{padding:8px 0 5px;margin-bottom:7px}
+ .contract #levRange{margin:10px 0 4px}
+}
+.contract #estimate{margin:11px 0;gap:4px}
+@media(max-width:1100px){.mode{gap:12px}.mode button{font-size:14px}.tabs{gap:12px}.tabs button{font-size:12px}}
+@media(max-width:400px){.tabs{justify-content:space-between;gap:4px}.tabs button{font-size:11px}}
 </style></head>
 <body>
 <header><div class="wrap top">
@@ -213,9 +239,14 @@ button.coinrow{min-height:46px}#sentiment{margin-top:7px;padding:12px 0}
 </div>
 <div class="right">
 <section class="card ticket">
-<div class="head"><h2>现货交易</h2><button class="mutelink" data-act="book">盘口深度 <span>›</span></button></div>
+<div class="head"><div class="mode"><button data-mode="0" class="on">现货</button><button data-mode="1">杠杆合约</button></div><button class="mutelink" data-act="book" id="marketInfo">盘口深度 <span>›</span></button></div>
 <div class="sides"><button data-buy="1" class="active">买入</button><button data-buy="0">卖出</button></div>
 <div class="types"><button class="on" data-limit="0">市价单</button><button data-limit="1">限价单</button></div>
+<div id="leverage" hidden>
+<div class="line"><label for="levRange">逐仓杠杆</label><select id="levSelect" aria-label="杠杆倍数"></select></div>
+<input type="range" id="levRange" min="1" max="30" step="1" value="1">
+<div class="line ticks"><button data-lev="1">1×</button><button data-lev="5">5×</button><button data-lev="10">10×</button><button data-lev="15">15×</button><button data-lev="20">20×</button><button data-lev="25">25×</button><button data-lev="30">30×</button></div>
+</div>
 <div class="line small"><span id="freeTitle">可用资金</span><span id="free"></span></div>
 <form id="trade" autocomplete="off">
 <label class="field" id="limitRow" hidden><span>限价</span><input type="number" inputmode="decimal" step="any" id="limit" aria-label="委托价格" placeholder="0.00"><b>USDT</b></label>
@@ -246,16 +277,61 @@ button.coinrow{min-height:46px}#sentiment{margin-top:7px;padding:12px 0}
 ['NOVA','新星',4.761,'#ff6987',2.1,2400],
 ['MOON','月影',0.006381,'#a59aff',2.4,1450]
 ];
-const fee=.001,cap=(n,a,b)=>Math.max(a,Math.min(n,b)),sum=arr=>arr.reduce((a,b)=>a+b,0);
+const START=100000, maintenance=.005, fee=.001,cap=(n,a,b)=>Math.max(a,Math.min(n,b)),sum=arr=>arr.reduce((a,b)=>a+b,0);
 let s;
 function rand(){s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0;return s.seed/4294967296}
 const noise=()=> (rand()+rand()+rand()+rand()-2)*1.73,pick=a=>a[Math.floor(rand()*a.length)],now=()=>s.t+3420;
-const last=a=>a[a.length-1],value=()=>s.cash+sum(s.coins.map(c=>c.q*c.p)),floating=()=>sum(s.coins.map(c=>c.q*c.p-c.cost));
+const last=a=>a[a.length-1],value=()=>s.cash+sum(s.coins.map(c=>c.q*c.p))+marginUsed()+contractPnl(),floating=()=>sum(s.coins.map(c=>c.q*c.p-c.cost))+contractPnl();
 function locked(i=-1){return sum(s.orders.filter(o=>i<0?o.buy:!o.buy&&o.i===i).map(o=>o.q*(o.buy?o.p*(1+fee):1)))}
 const free=(i=-1)=>Math.max(0,(i<0?s.cash:s.coins[i].q)-locked(i));
+// Linear contracts settle against the last price. Margin is isolated from the spot wallet.
+const marginUsed=()=>sum(s.positions.map(p=>p.margin));
+const sizeOf=p=>p.margin*p.lev/p.entry;
+const unrealized=p=>p.dir*(s.coins[p.i].p-p.entry)*sizeOf(p);
+const contractPnl=()=>sum(s.positions.map(unrealized));
+const liquidation=p=>p.entry*(1-p.dir*(1/p.lev-maintenance));
+const direction=dir=>dir===1?'多':'空';
+function logContract(p,action,amount,paid,pnl){
+ const mark=s.coins[p.i].p;
+ s.stats.fees+=paid;s.stats.trades++;s.stats.real+=pnl;
+ s.trades.unshift({i:p.i,t:s.t,q:amount,p:mark,cost:amount*mark,buy:(action==='开')===(p.dir===1),
+  type:'合约',action,dir:p.dir,lev:p.lev,paid,pnl});
+ s.trades.length=Math.min(s.trades.length,200);
+}
+function openPosition(i,dir,lev,margin){
+ if(!Number.isInteger(i)||!s.coins[i]||![1,-1].includes(dir))return '请选择方向和币种';
+ if(!Number.isInteger(lev)||lev<1||lev>30)return '请选择 1× 至 30× 的整数杠杆';
+ if(!Number.isFinite(margin)||margin<1)return '最低保证金为 1 USDT';
+ const paid=margin*lev*fee;
+ if(margin+paid>free()+1e-9)return '可用资金不足，需预留开仓手续费';
+ if(s.positions.length>=50)return '最多同时持有 50 笔合约';
+ const p={i,dir,lev,margin,entry:s.coins[i].p,t:s.t,id:s.nextID++};
+ s.cash=Math.max(0,s.cash-margin-paid);s.positions.unshift(p);
+ logContract(p,'开',sizeOf(p),paid,-paid);evaluate();return ''
+}
+function settle(p,part,forced=false){
+ const idx=s.positions.indexOf(p);
+ if(idx===-1||![.25,.5,1].includes(part))return;
+ const margin=p.margin*part,amount=sizeOf(p)*part,mark=s.coins[p.i].p;
+ const gross=Math.max(0,margin+unrealized(p)*part);
+ const paid=Math.min(gross,amount*mark*fee),net=gross-paid;
+ s.cash+=net;
+ if(part===1)s.positions.splice(idx,1);else p.margin-=margin;
+ logContract(p,forced?'强平':'平',amount,paid,net-margin);
+ return net-margin
+}
+function checkMargin(i){
+ for(const p of [...s.positions]){
+  if(i!==undefined&&p.i!==i)continue;
+  if((s.coins[p.i].p-liquidation(p))*p.dir<=0){
+   const realized=settle(p,1,true);
+   signal(coins[p.i][0]+' '+p.lev+'× '+direction(p.dir)+'仓已强平，结算 '+realized.toFixed(2)+' U')
+  }
+ }
+}
 function change(c){return (c.p/c.bars[Math.max(0,c.bars.length-1441)][3]-1)*100}
 function createGame(){
-s={version:1,seed:46,t:-3419,cash:10000,followers:320,rep:60,orders:[],trades:[],news:[],posts:[],events:[],next:25,nextID:1,done:[],equity:[10000],stats:{fees:0,real:0,trades:0,hits:0,posts:0},cycle:0,market:0,coins:coins.map(a=>({p:a[2],q:0,cost:0,bars:[],trend:0,shock:0,heat:0}))};
+s={version:2,initial:START,seed:46,t:-3419,cash:START,followers:0,positions:[],rep:60,orders:[],trades:[],news:[],posts:[],events:[],next:25,nextID:1,done:[],equity:[START],stats:{fees:0,real:0,trades:0,hits:0,posts:0},cycle:0,market:0,coins:coins.map(a=>({p:a[2],q:0,cost:0,bars:[],trend:0,shock:0,heat:0}))};
 while(s.t<0) advance(true);
 s.seed=(Date.now()^s.seed)>>>0;
 news(2,'多家基金将 SOL 纳入新一期观察名单',1,0.7,-24,'机构动态');
@@ -281,7 +357,7 @@ return {p,q,total,avg:q?total/q:0,complete:left<=Math.max(1e-8,qty*1e-10)}
 }
 function record(i,price,vol){
 const c=s.coins[i],bar=last(c.bars);
-c.p=bar[3]=price;bar[1]=Math.max(bar[1],price);bar[2]=Math.min(bar[2],price);bar[4]+=vol;
+c.p=bar[3]=price;bar[1]=Math.max(bar[1],price);bar[2]=Math.min(bar[2],price);bar[4]+=vol;checkMargin(i);
 }
 function fill(i,buy,f,type){
 const c=s.coins[i],paid=f.total*fee;
@@ -405,7 +481,7 @@ if(dt>=60){
  const r=(s.coins[p.i].p/p.p-1)*100; p.return=r;
  p.res=r*p.dir>=.1?1:r*p.dir<=-.1?-1:2;
  p.gain=p.res===1?Math.ceil(p.reach*.14):p.res===-1?-Math.ceil(s.followers*.045):0;
- s.followers=cap(s.followers+p.gain,20,1000000);s.rep=cap(s.rep+(p.res===1?4:p.res===-1?-3:0),0,100);
+ s.followers=cap(s.followers+p.gain,0,1000000);s.rep=cap(s.rep+(p.res===1?4:p.res===-1?-3:0),0,100);
  if(p.res===1)s.stats.hits++;
  signal(coins[p.i][0]+' 观点结算 · '+(p.res===1?'方向正确，粉丝 +'+p.gain:p.res===2?'横盘，声望不变':'方向相反，信誉 -3'))
 }
@@ -415,9 +491,9 @@ const missions=[
 ['在广场发布一条观点',()=>s.stats.posts>0,150],
 ['成功预测一次走势',()=>s.stats.hits>0,250],
 ['累计已实现盈利达到 100 U',()=>s.stats.real>=100,400],
-['账户总资产达到 12,000 U',()=>value()>=12000,800],
+['账户总资产增长 20%',()=>value()>=s.initial*1.2,800],
 ['关注者达到 3,000 人',()=>s.followers>=3000,1000],
-['账户总资产达到 20,000 U',()=>value()>=20000,2000]];
+['账户总资产翻倍',()=>value()>=s.initial*2,2000]];
 function evaluate(){missions.forEach(([label,test,bonus],k)=>{if(!s.done.includes(k)&&test()){s.done.push(k);s.followers+=bonus;signal('达成目标 · '+label+'，粉丝 +'+bonus)}})}
 function advance(pre=false){
 s.t++;
@@ -447,7 +523,7 @@ s.coins.forEach((c,i)=>{
  c.bars.push([p,Math.max(end,p)+rand()*w,Math.min(p,end)-rand()*w,end,amount]);
  c.p=end;if(c.bars.length>3420)c.bars.shift()
 });
-if(!pre){match();evaluate();if(s.t%5===0){s.equity.push(value());if(s.equity.length>288)s.equity.shift()}}
+if(!pre){checkMargin();match();evaluate();if(s.t%5===0){s.equity.push(value());if(s.equity.length>288)s.equity.shift()}}
 }
 function mood(){return Math.round(cap(50+sum(s.coins.map(c=>change(c)*1.15+c.heat*.65))/8,1,99))}
 </script>
@@ -470,12 +546,13 @@ const icon=(name,n=18)=>'<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" s
 const symbols=['<g transform="rotate(14 16 16)"><path d="M10 8h8c7 0 7 8 0 8h-5m4 0c8 0 8 8 0 8h-7m3-16v16M15 6v2m3-2v2m-3 16v2m3-2v2" fill="none" stroke="white" stroke-width="2.45"/></g>','<path d="M16 4 9 16l7 4 7-4zm0 18-7-4 7 10 7-10z"/><path fill="#36427c" opacity=".6" d="M16 4v16l7-4zm0 18v6l7-10z"/>','<path fill="#59f1c3" d="M10 8h15l-3 4H7z"/><path fill="#78c8fc" d="M7 14h15l3 4H10z"/><path fill="#b280ff" d="M10 20h15l-3 4H7z"/>','<path fill="#0e3035" d="m16 5 11 20h-5l-6-12-4 8h5l2 4H5z"/>','<path d="m7 9 5 5q4 4 8 0l5-5m0 14-5-5q-4-4-8 0l-5 5" stroke="white" stroke-width="2.6" fill="none"/>','<path d="M11 8h5a8 8 0 0 1 0 16h-5zM7 16h11" fill="none" stroke="white" stroke-width="2.6"/>','<path d="M16 4l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/>','<path d="M19 6a10 10 0 1 0 7 13A9 9 0 0 1 19 6"/>'];
 function token(i,n=30){return '<svg width="'+n+'" height="'+n+'" viewBox="0 0 32 32" fill="white"><circle cx="16" cy="16" r="16" fill="'+(i===2?'#090b15':i===4?'#374456':coins[i][3])+'"/>'+symbols[i]+'</svg>'}
 const num=(v,d=2)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}),dec=p=>p>=1000?2:p>=10?2:p>=1?3:p>=.1?5:6,price=p=>num(p,dec(p)),compact=v=>v>=1e9?num(v/1e9)+'B':v>=1e6?num(v/1e6)+'M':v>=1000?num(v/1000,1)+'K':num(v),qty=v=>num(v,v>=100?2:v>=1?4:7),color=n=>n>0?'up':n<0?'down':'',signed=(v,d=2)=>(v>0?'+':'')+num(v,d),pad=n=>String(n).padStart(2,'0'),time=t=>pad(Math.floor((t+3420)/60)%24)+':'+pad((t+3420)%60),day=t=>'第 '+(Math.floor((t+3420)/1440)-1)+' 天',stamp=t=>day(s.t)===day(t)?time(t):day(t)+' '+time(t),escapeText=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let contract=false,lev=1;
 let active=0,page=0,speed=1,previous=1,buy=true,limit=false,period=5,ma=true,linePlot=false,ledger=0,sort=0,filter=0,modal='',visible=72,offset=0,mouse=null,reportTimer,selectedPct=0;
 function signal(msg){clearTimeout(reportTimer);$('toast').innerText=msg;$('toast').className='show';reportTimer=setTimeout(()=>$('toast').className='',3000)}
 function setSpeed(n){if(n)previous=n;speed=n;each('[data-speed]',b=>{b.classList.toggle('on',+b.dataset.speed===n);if(+b.dataset.speed===0)b.innerHTML=icon(speed?'pause':'play',15)})}
 function overview(){
 $('clock').innerHTML=icon('clock',15)+'<small>'+day(s.t)+'</small>'+time(s.t);
-let pnl=value()-10000,next=missions.find((m,k)=>!s.done.includes(k));
+let pnl=value()-s.initial,next=missions.find((m,k)=>!s.done.includes(k));
 $('assets').innerHTML=[['账户总资产 (USDT)',num(value()),''],['可用资金 (USDT)',num(free()),''],['累计盈亏 (USDT)',signed(pnl),color(pnl)],['粉丝数量',num(s.followers,0),'']].map(([label,v,c],i)=>'<div><small>'+(i===0?icon('wallet',14):i===3?icon('user',14):'')+label+'</small><strong class="'+c+'">'+v+'</strong></div>').join('')+'<button class="goal" data-act="goals"><i>'+icon('cup',22)+'</i><div><small>成长目标　'+s.done.length+' / '+missions.length+'</small><b>'+(next?next[0]:'全部达成')+'</b></div>'+icon('next',16)+'</button>'
 }
 function renderPairs(){
@@ -489,27 +566,82 @@ function renderQuote(){
 const a=coins[active],c=s.coins[active],v=change(c),bars=c.bars.slice(-1440);
 $('pairInfo').innerHTML='<div class="pair">'+token(active,38)+'<div><h1>'+a[0]+'<span> / USDT</span></h1><small>'+a[1]+'</small></div></div><div class="quote '+color(v)+'">'+price(c.p)+'<span>'+signed(v)+'%　24h</span></div><div class="stats">'+[['24h 最高',price(Math.max(...bars.map(b=>b[1])))],['24h 最低',price(Math.min(...bars.map(b=>b[2])))],['24h 成交额',compact(sum(bars.map(b=>b[4])))]].map(([k,v])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')+'</div>'
 }
+function fraction(percent){
+ selectedPct=percent;
+ const m=contract?free()/(1+lev*fee):free(buy?-1:active)/(buy?1+fee:1);
+ const scale=contract||buy?100:1e8;
+ $('amount').value=percent===100&&!contract&&!buy?m:Math.floor(m*percent/100*scale)/scale;
+ estimate()
+}
+function syncLeverage(){
+ $('levRange').value=lev;$('levSelect').value=lev;
+ $('levRange').style.setProperty('--fill',(lev-1)/29*100+'%');
+ each('[data-lev]',b=>b.classList.toggle('on',+b.dataset.lev===lev))
+}
+function changeLeverage(n){
+ lev=n;syncLeverage();
+ if(selectedPct)fraction(selectedPct);else estimate()
+}
 function setTrade(clear=true){
+each('[data-mode]',b=>b.classList.toggle('on',+b.dataset.mode===+contract));
+$('marketInfo').dataset.act=contract?'rules':'book';
+$('marketInfo').innerHTML=(contract?'合约规则':'盘口深度')+' <span>›</span>';
+document.querySelector('.types').hidden=contract;
+$('leverage').hidden=!contract;
+document.querySelector('.ticket').classList.toggle('contract',contract);
+each('[data-buy]',b=>b.textContent=contract?(+b.dataset.buy?'做多':'做空'):(+b.dataset.buy?'买入':'卖出'));
+syncLeverage();
 each('[data-buy]',b=>b.classList.toggle('active',+b.dataset.buy===+buy));
 each('[data-limit]',b=>b.classList.toggle('on',+b.dataset.limit===+limit));
 $('limitRow').hidden=!limit;
 if(clear){$('amount').value='';selectedPct=0;$('limit').value=price(s.coins[active].p).replaceAll(',','')}
 $('freeTitle').innerText=buy?'可用资金':'可卖数量';$('amountLabel').innerText=buy?'金额':'数量';$('unit').innerText=buy?'USDT':coins[active][0];
-$('submit').classList.toggle('sell',!buy);$('submit').innerText=(buy?'买入 ':'卖出 ')+coins[active][0];estimate()
+if(contract){
+ $('freeTitle').innerText='可用资金';$('unit').innerText='USDT';$('amountLabel').innerText='保证金'
+}
+$('amount').setAttribute('aria-label',$('amountLabel').innerText);
+$('submit').classList.toggle('sell',!buy);$('submit').innerText=(contract?(buy?'做多 ':'做空 '):(buy?'买入 ':'卖出 '))+coins[active][0]+(contract?' · '+lev+'×':'');estimate()
 }
 function estimate(){
 const code=coins[active][0],amt=Math.max(0,+$('amount').value),p=+$('limit').value;
 $('free').innerText=buy?num(free())+' USDT':qty(free(active))+' '+code;
 each('[data-pct]',b=>b.classList.toggle('on',+b.dataset.pct===selectedPct));
+if(contract){
+ const dir=buy?1:-1,entry=s.coins[active].p,amount=amt*lev;
+ $('free').innerText=num(free())+' USDT';
+ $('submit').textContent=(buy?'做多 ':'做空 ')+code+' · '+lev+'×';
+ const liq=liquidation({entry,dir,lev});
+ const items=[['开仓价值',num(amount)+' U'],['开仓手续费 (0.1%)',num(amount*fee,4)+' U'],['预估强平价',price(liq)+' U']];
+ $('estimate').innerHTML=items.map(([k,v],i)=>'<div class="line small"><span>'+k+'</span><b class="'+(i===2?'warning':'')+'">'+v+'</b></div>').join('');
+ return
+}
 const f=limit?{q:buy?amt/p:amt,total:buy?amt:amt*p}:quote(active,buy,amt,buy);
 $('estimate').innerHTML='<div class="line small"><span>'+(buy?'预计买入':'预计到账')+'</span><b>'+(!amt||limit&&p<=0?'—':buy?qty(f.q)+' '+code:num(f.total*(1-fee))+' USDT')+'</b></div><div class="line small"><span>手续费 (0.1%)</span><b>'+num(f.total*fee,4)+' USDT</b></div>'
 }
 function table(head,rows){return '<table><thead><tr>'+head.split(' ').map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(items=>'<tr class="tableRow">'+items.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 const money=v=>'<span class="'+color(v)+'">'+signed(v)+'</span>',side=o=>'<span class="'+(o.buy?'up':'down')+'">'+(o.buy?'买入':'卖出')+'</span>',tradeLink=i=>'<button class="pair" data-coin="'+i+'">'+token(i,21)+'<b>'+coins[i][0]+'</b></button>',empty=t=>'<div class="empty">'+icon('empty',34)+t+'</div>';
+function exitDialog(id){
+ const p=s.positions.find(x=>x.id===id);if(!p)return signal('该仓位已结算');
+ const mark=s.coins[p.i].p,q=sizeOf(p),fees=q*mark*fee,net=unrealized(p)-fees;
+ const items=[['开仓价',price(p.entry)],['最新价',price(mark)],['当前数量',qty(q)+' '+coins[p.i][0]],['占用保证金',num(p.margin)+' U'],['预估强平价',price(liquidation(p))],['全部平仓手续费',num(fees,4)+' U'],['全部平仓结算盈亏',money(net)+' U'],['全部平仓返还',num(p.margin+net)+' U']];
+ show('exit',coins[p.i][0]+' · '+p.lev+'× '+direction(p.dir)+'仓',items.map(([k,v])=>'<div class="line settleLine"><small>'+k+'</small><b>'+v+'</b></div>').join('')+'<p>选择要平掉的仓位比例。开仓费已扣，以上盈亏只计平仓费。确认期间行情暂停。</p><div class="row">'+[25,50,100].map(k=>'<button class="'+(k===100?'cta':'secondary')+'" data-id="'+id+'" data-part="'+k/100+'">'+(k===100?'全部平仓':'平 '+k+'%')+'</button>').join('')+'</div>')
+}
+function contractLedger(){
+ if(!s.positions.length)return empty('暂无合约仓位，选择杠杆后可做多或做空');
+ return table('合约 保证金(U) 开仓价 强平价 浮盈亏(U) 操作',s.positions.map(p=>{
+  const pnl=unrealized(p),roi=pnl/p.margin*100;
+  return ['<button class="position" data-coin="'+p.i+'">'+coins[p.i][0]+' <b class="'+color(p.dir)+'">'+direction(p.dir)+' '+p.lev+'×</b></button>',num(p.margin),price(p.entry),'<span class="warning">'+price(liquidation(p))+'</span>',money(pnl)+'<br><small class="'+color(pnl)+'">'+signed(roi)+'%</small>','<button class="exit" data-exit="'+p.id+'">平仓</button>']
+ }))
+}
+function tradeCells(o){
+ const isContract=o.type==='合约';
+ const name=isContract?'<span class="'+color(o.dir)+'">'+(o.action==='强平'?'强平':o.action)+direction(o.dir)+' '+o.lev+'×</span>':side(o);
+ return [stamp(o.t),coins[o.i][0],name,price(o.p),qty(o.q),num(isContract?o.paid:o.cost*fee,4),!isContract&&o.buy?'—':money(o.pnl)]
+}
 function renderLedger(){
-const holdings=s.coins.map((c,i)=>i).filter(i=>s.coins[i].q>0),labels=['当前持仓 ('+holdings.length+')','委托订单 ('+s.orders.length+')','成交记录'];
-const tabs=labels.map((l,k)=>'<button class="'+(ledger===k?'on':'')+'" data-ledger="'+k+'">'+l+'</button>').join('');
-const html=ledger===0?holdings.length?table('币种 数量 持仓均价 市值(U) 浮动盈亏 操作',holdings.map(i=>{const c=s.coins[i];return [tradeLink(i),qty(c.q),price(c.cost/c.q),num(c.q*c.p),money(c.q*c.p-c.cost),'<button class="down" data-sell="'+i+'">卖出</button>']})):empty('暂无持仓，买入后在这里查看收益'):ledger===1?s.orders.length?table('币种 方向 限价 剩余数量 冻结资产 操作',s.orders.map(o=>[tradeLink(o.i),side(o),price(o.p),qty(o.q),o.buy?num(o.q*o.p*(1+fee))+' U':qty(o.q)+' '+coins[o.i][0],'<button class="link" data-cancel="'+o.id+'">撤单</button>'])):empty('暂无委托，限价单会在这里等待成交'):s.trades.length?table('交易时间 币种 方向 成交均价 数量 手续费(U) 盈亏(U)',s.trades.map(o=>[stamp(o.t),coins[o.i][0],side(o),price(o.p),qty(o.q),num(o.cost*fee,4),o.buy?'—':money(o.pnl)])):empty('还没有成交记录');
+const holdings=s.coins.map((c,i)=>i).filter(i=>s.coins[i].q>0),labels=['现货 ('+holdings.length+')','委托 ('+s.orders.length+')','成交记录','合约 ('+s.positions.length+')'];
+const tabs=[0,3,1,2].map(k=>'<button class="'+(ledger===k?'on':'')+'" data-ledger="'+k+'">'+labels[k]+'</button>').join('');
+const html=ledger===3?contractLedger():ledger===0?holdings.length?table('币种 数量 持仓均价 市值(U) 浮动盈亏 操作',holdings.map(i=>{const c=s.coins[i];return [tradeLink(i),qty(c.q),price(c.cost/c.q),num(c.q*c.p),money(c.q*c.p-c.cost),'<button class="down" data-sell="'+i+'">卖出</button>']})):empty('暂无持仓，买入后在这里查看收益'):ledger===1?s.orders.length?table('币种 方向 限价 剩余数量 冻结资产 操作',s.orders.map(o=>[tradeLink(o.i),side(o),price(o.p),qty(o.q),o.buy?num(o.q*o.p*(1+fee))+' U':qty(o.q)+' '+coins[o.i][0],'<button class="link" data-cancel="'+o.id+'">撤单</button>'])):empty('暂无委托，限价单会在这里等待成交'):s.trades.length?table('交易时间 币种 方向 成交均价 数量 手续费(U) 盈亏(U)',s.trades.map(tradeCells)):empty('还没有成交记录');
 $(page===2?'portfolioTabs':'ledgerTabs').innerHTML=tabs;
 $(page===2?'portfolioLedger':'ledger').innerHTML=html
 }
@@ -606,7 +738,7 @@ new ResizeObserver(chart).observe(canvas);
 function curve(){
 const {g,w,h}=ctxFor($('curve')),a=[...s.equity,value()],lo=Math.min(...a)-1,hi=Math.max(...a)+1;
 [hi,(hi+lo)/2,lo].forEach((v,k)=>{const y=12+k*(h-24)/2;series(g,[[0,y],[w-85,y]],grid);g.fillStyle=muted;g.fillText(num(v),w-80,y)});
-series(g,a.map((v,k)=>[k/(a.length-1)*(w-86),12+(hi-v)/(hi-lo)*(h-24)]),value()>=10000?green:red,2,h)
+series(g,a.map((v,k)=>[k/(a.length-1)*(w-86),12+(hi-v)/(hi-lo)*(h-24)]),value()>=s.initial?green:red,2,h)
 }
 
 function goals(){
@@ -638,7 +770,7 @@ $('community').innerHTML='<div class="split"><section class="card"><div class="t
 }
 function portfolio(){
 if(!$('curve'))$('portfolio').innerHTML='<div class="split"><div class="card pad"><div class="line"><h2>资产曲线</h2><small>近 24 小时 · 每 5 分钟记录</small></div><canvas id="curve"></canvas></div><div class="card pad" id="summary"></div></div><section class="card ledger"><div class="tabs" id="portfolioTabs"></div><div class="scroll" id="portfolioLedger"></div></section>';
-$('summary').innerHTML='<div class="line"><h2>账户明细</h2><button class="link" data-act="goals">成长目标 →</button></div><div class="row"><div><small>已实现盈亏</small><strong>'+money(s.stats.real)+'</strong></div><div><small>浮动盈亏</small><strong>'+money(floating())+'</strong></div></div><div class="row"><div><small>冻结资金</small><strong>'+num(locked())+'</strong></div><div><small>累计手续费</small><strong>'+num(s.stats.fees)+'</strong></div></div>';curve();renderLedger()
+$('summary').innerHTML='<div class="line"><h2>账户明细</h2><button class="link" data-act="goals">成长目标 →</button></div><div class="row"><div><small>已实现盈亏</small><strong>'+money(s.stats.real)+'</strong></div><div><small>浮动盈亏</small><strong>'+money(floating())+'</strong></div></div><div class="row"><div><small>委托冻结与保证金</small><strong>'+num(locked()+marginUsed())+'</strong></div><div><small>累计手续费</small><strong>'+num(s.stats.fees)+'</strong></div></div>';curve();renderLedger()
 }
 function show(name,title,body){
 modal=name;$('dialogTitle').textContent=title;$('dialogBody').innerHTML=body;
@@ -669,20 +801,25 @@ rows.push(levels.map(l=>'<div class="line depth '+(d?'down':'up')+'" style="--w:
 return '<div class="line small"><span>价格 (USDT)</span><span>挂单量 ('+coins[active][0]+')</span></div>'+rows[0]+'<div class="line" style="margin:9px 0"><h2>'+price(s.coins[active].p)+'</h2><small>最新价</small></div>'+rows[1]+'<p>展示模拟做市商最近七档报价。大额市价单将依次吃掉多档，成交均价会偏离最新价。</p>'
 }
 function help(){
-show('help','潮汐交易所 · 玩法说明','<h3>从 10,000 USDT 开始</h3><p>选择一种虚拟币，输入买入金额或点选比例。卖出时填写币的数量。所有资产均为模拟数据。你可以一直经营账户，也可以挑战 7 个成长目标。</p><h3>读懂行情</h3><p>绿涨红跌。每秒推进 1 个游戏分钟，支持暂停和加速。滚轮缩放，拖动回看，MA 为 7 和 25 根 K 线的平均收盘价。市场情绪取决于全市场涨跌和近期买卖压力。</p><h3>交易与风险</h3><p>市价单按模拟盘口成交。限价买入冻结资金和手续费，限价卖出冻结持仓，触及对手方报价后可分批成交。每笔收取 0.1%。亏损不会自动补钱。</p><h3>小资金也能影响市场</h3><p>在舆论广场发布观点，观察 24 分钟内的阅读和跟单。每 30 分钟可发一次，2 小时内重复发同一币种会降低曝光。新闻强弱、声望与市场深度共同影响行情。</p><h3>本机存档</h3><p>关闭或隐藏页面会停止模拟。请用同一浏览器打开原文件，避免同时打开多个副本。更换浏览器或移动文件前，先在设置中导出存档。</p><button class="cta" data-act="close">开始交易</button>')
+show('help','潮汐交易所 · 玩法说明','<h3>新开局 · 100,000 USDT 和 0 粉丝</h3><p>选择一种虚拟币，输入买入金额或点选比例。卖出时填写币的数量。所有资产均为模拟数据。你可以一直经营账户，也可以挑战 7 个成长目标。</p><h3>读懂行情</h3><p>绿涨红跌。每秒推进 1 个游戏分钟，支持暂停和加速。滚轮缩放，拖动回看，MA 为 7 和 25 根 K 线的平均收盘价。市场情绪取决于全市场涨跌和近期买卖压力。</p><h3>交易与风险</h3><p>市价单按模拟盘口成交。限价买入冻结资金和手续费，限价卖出冻结持仓，触及对手方报价后可分批成交。每笔收取 0.1%。亏损不会自动补钱。</p><h3>杠杆合约</h3><p>切换到杠杆合约，选择做多或做空、1× 至 30× 倍数，输入逐仓保证金。每笔仓位可单独平仓。点击合约规则可查看手续费和强平条件。</p><h3>小资金也能影响市场</h3><p>在舆论广场发布观点，观察 24 分钟内的阅读和跟单。每 30 分钟可发一次，2 小时内重复发同一币种会降低曝光。新闻强弱、声望与市场深度共同影响行情。</p><h3>本机存档</h3><p>关闭或隐藏页面会停止模拟。请用同一浏览器打开原文件，避免同时打开多个副本。更换浏览器或移动文件前，先在设置中导出存档。</p><button class="cta" data-act="close">开始交易</button>')
 }
 
-const KEY='tidal.sim.v1';
+const KEY='tidal.sim.v2',LEGACY='tidal.sim.v1';
 function pack(){
 return JSON.stringify({...s,coins:s.coins.map(c=>({...c,bars:c.bars.map(b=>b.map((v,i)=>i===4?Math.round(v):+v.toPrecision(10)))}))})
 }
 function valid(a){
-if(!a||a.version!==1||a.coins?.length!==8||!Number.isSafeInteger(a.t)||a.t<0)return false;
+if(!a||![1,2].includes(a.version)||a.coins?.length!==8||!Number.isSafeInteger(a.t)||a.t<0)return false;
+if(a.version===1){a.initial=10000;a.positions=[];a.version=2}
 const nums=(o,keys)=>keys.split(' ').every(k=>Number.isFinite(o[k]));
 if(!nums(a,'seed cash followers rep t cycle market next nextID')||a.cash<0||!nums(a.stats,'fees real trades hits posts'))return false;
 if(!a.coins.every(c=>nums(c,'p q cost heat shock trend')&&c.p>0&&c.q>=0&&c.cost>=0&&c.bars.length===Math.min(3419+a.t,3420)&&c.bars.every(b=>Array.isArray(b)&&b.length===5&&b.every(Number.isFinite))))return false;
 if(!a.done.every(i=>Number.isInteger(i)&&missions[i])||!a.equity.every(Number.isFinite))return false;
 const symbol=o=>Number.isInteger(o.i)&&o.i>=0&&o.i<8;
+if(![10000,START].includes(a.initial)||!Array.isArray(a.positions)||a.positions.length>50)return false;
+if(!a.positions.every(p=>symbol(p)&&nums(p,'id dir entry margin lev t')&&Number.isSafeInteger(p.id)&&p.id>0&&p.id<a.nextID&&[1,-1].includes(p.dir)&&Number.isInteger(p.lev)&&p.lev>=1&&p.lev<=30&&p.entry>0&&p.margin>0&&Number.isFinite(sizeOf(p)*a.coins[p.i].p)))return false;
+if(new Set(a.positions.map(p=>p.id)).size!==a.positions.length)return false;
+if(!a.trades.every(o=>o.type!=='合约'||(['开','平','强平'].includes(o.action)&&[1,-1].includes(o.dir)&&Number.isInteger(o.lev)&&o.lev>=1&&o.lev<=30&&Number.isFinite(o.paid))))return false;
 if(!a.orders.every(o=>symbol(o)&&nums(o,'q p t id')&&o.q>0&&o.p>0&&typeof o.buy==='boolean')||!a.trades.every(o=>symbol(o)&&nums(o,'q p t cost pnl')))return false;
 if(!a.posts.every(o=>symbol(o)&&nums(o,'t dir reach agree buyers seen acted p flow res')&&(!o.res||nums(o,'gain return'))&&typeof o.body==='string'))return false;
 if(!a.posts.every(o=>Array.isArray(o.groups)&&o.groups.length===3&&o.groups.every(g=>nums(g,'reads yes total size pace seen acted')&&g.pace>0)))return false;
@@ -697,12 +834,12 @@ try{localStorage.setItem(KEY,pack());$('saveState').textContent='✓ 已存至�
 catch{$('saveState').textContent='无法自动存档，请在设置中导出';saveFailed=true}
 }
 function load(){
-try{const json=localStorage.getItem(KEY);if(json){let a=JSON.parse(json);if(!valid(a))throw Error();s=a;return}}
+try{const json=localStorage.getItem(KEY)??localStorage.getItem(LEGACY);if(json){let a=JSON.parse(json);if(!valid(a))throw Error();s=a;return}}
 catch{saveFailed=true;$('saveState').textContent='无法读取本机存档，请导出备份'}
 createGame()
 }
-function settings(){show('settings','存档与设置','<h3>本机单机版　v1.0</h3><p>游戏每 15 秒、交易后与关闭时自动保存。存档仅保存在此浏览器，移动文件或清除浏览数据前请导出备份。</p><div class="row"><button class="secondary" data-act="export">导出存档</button><button class="secondary" data-act="import">导入存档</button></div><p id="feedback"></p><h3>重新开局</h3><p>重置资金、市场时间、持仓和所有社交记录。</p><button class="secondary down" data-act="reset">重新开局</button>')}
-function restart(data){s=data;if(!s)createGame();active=0;sort=offset=filter=ledger=0;buy=true;limit=false;closeModal();setSpeed(1);setTrade();goto(0);save()}
+function settings(){show('settings','存档与设置','<h3>本机单机版　v1.1.0</h3><p>游戏每 15 秒、交易后与关闭时自动保存。存档仅保存在此浏览器，移动文件或清除浏览数据前请导出备份。</p><div class="row"><button class="secondary" data-act="export">导出存档</button><button class="secondary" data-act="import">导入存档</button></div><p id="feedback"></p><h3>重新开局</h3><p>新开局为 100,000 USDT、0 粉丝。此操作将清空持仓、订单和社交记录。</p><button class="secondary down" data-act="reset">重新开局</button>')}
+function restart(data){s=data;if(!s)createGame();active=0;sort=offset=filter=ledger=0;buy=true;limit=false;contract=false;lev=1;closeModal();setSpeed(1);setTrade();goto(0);save()}
 let pending;
 $('loadFile').onchange=async e=>{
 const file=e.target.files[0];if(!file)return;e.target.value='';
@@ -725,12 +862,13 @@ page=n;each('nav button',el=>el.classList.toggle('on',+el.dataset.page===n));
 ['terminal','community','portfolio'].forEach((id,k)=>$(id).hidden=n!==k);paint();window.scrollTo(0,0)
 }
 function choose(i,selling=false){
-active=i;offset=0;buy=!selling;setTrade();closeModal();
+active=i;offset=0;buy=!selling;if(selling)contract=false;setTrade();closeModal();
 if(page)goto(0);else paint();
 if(selling||innerWidth<735)document.querySelector(selling?'.ticket':'.chart').scrollIntoView({block:'nearest'})
 }
 const actions={
 help,settings,post,close:closeModal,
+rules:()=>show('rules','逐仓合约规则','<h3>市价开仓，按最新价结算</h3><p>做多在上涨时盈利，做空在下跌时盈利。合约不需要先买入现货。仓位价值等于保证金乘以杠杆。每笔交易独立结算，调整倍数只影响下次开仓。</p><h3>手续费与强平</h3><p>开仓和平仓各收成交额的 0.1%。保证金加浮动盈亏降至开仓价值的 0.5% 时触发强平。系统按每分钟收盘价和现货实际成交价检查，跳空时最多损失该笔保证金及已付开仓费。</p><p>未计资金费率和合约滑点。所有数值仅用于游戏模拟。</p><button class="cta" data-act="close">知道了</button>'),
 sort:()=>{sort=sort===0?1:sort===1?-1:0;renderPairs()},
 goals:()=>show('goals','成长目标 · '+s.done.length+' / '+missions.length,goals()),
 book:()=>show('depth',coins[active][0]+' / USDT · 盘口深度',depth()),
@@ -751,9 +889,17 @@ else if('page' in d){filter=0;goto(+d.page)}
 else if('speed' in d)setSpeed(+d.speed||(!speed?previous:0));
 else if('coin' in d)choose(+d.coin);
 else if('sell' in d)choose(+d.sell,true);
+else if('mode' in d){contract=!!+d.mode;buy=true;limit=false;ledger=contract?3:0;setTrade();renderLedger()}
+else if('lev' in d)changeLeverage(+d.lev);
+else if('exit' in d)exitDialog(+d.exit);
+else if('part' in d){
+ const pos=s.positions.find(p=>p.id===+d.id);closeModal();
+ if(!pos)return signal('该仓位已结算');
+ const gain=settle(pos,+d.part);evaluate();paint();save();signal('已平仓 · 本次结算 '+signed(gain)+' U')
+}
 else if('buy' in d){buy=!!+d.buy;setTrade()}
 else if('limit' in d){limit=!!+d.limit;setTrade()}
-else if('pct' in d){selectedPct=+d.pct;const m=free(buy?-1:active)/(buy?1+fee:1);$('amount').value=selectedPct===100&&!buy?m:Math.floor(m*selectedPct/100*(buy?100:1e8))/(buy?100:1e8);estimate()}
+else if('pct' in d)fraction(+d.pct);
 else if('ledger' in d){ledger=+d.ledger;renderLedger()}
 else if('period' in d){period=+d.period;offset=0;each('[data-period]',el=>el.classList.toggle('on',el===b));chart()}
 else if('cancel' in d){s.orders=s.orders.filter(o=>o.id!==+d.cancel);paint();save();signal('已撤单，冻结资产已释放')}
@@ -763,6 +909,11 @@ else if('news' in d){const n=s.news[+d.news];show('news',n.kind,'<p>'+tag(n.dir,
 $('amount').oninput=()=>{selectedPct=0;estimate()};$('limit').oninput=estimate;
 $('trade').onsubmit=e=>{
 e.preventDefault();
+if(contract){
+ const msg=openPosition(active,buy?1:-1,lev,+$('amount').value);
+ if(msg)return signal(msg);
+ ledger=3;setTrade();paint();save();signal(coins[active][0]+' · '+lev+'× '+(buy?'多':'空')+'仓已开');return
+}
 if(limit&&!(+$('limit').value>0))return signal('请输入有效限价');
 const before=s.stats.trades,old=s.done.length,error=order(active,buy,+$('amount').value,limit?+$('limit').value:0);
 if(error)return signal(error);
@@ -772,6 +923,9 @@ signal((filled?(buy?'买入':'卖出')+coins[active][0]+' 成交 · 均价 '+pri
 };
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal)document.querySelector('.chart').classList.remove('big')});
 each('.icon[data-act]',b=>{if(icons[b.dataset.act]){b.innerHTML=icon(b.dataset.act);b.setAttribute('aria-label',b.title)}});
+$('levRange').oninput=e=>changeLeverage(+e.target.value);
+$('levSelect').innerHTML=Array.from({length:30},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'×</option>').join('');
+$('levSelect').onchange=e=>changeLeverage(+e.target.value);
 load();setSpeed(1);setTrade();paint();
 if(!saveFailed)save();
 let millis=0,pressing=false;
@@ -780,7 +934,7 @@ window.addEventListener('pointerup',()=>pressing=false);
 window.addEventListener('blur',()=>pressing=false);
 window.addEventListener('pointercancel',()=>pressing=false);
 setInterval(()=>{
-if(document.hidden||!speed||pressing||stale||['reset','settings','import','help','goals'].includes(modal))return;
+if(document.hidden||!speed||pressing||stale||['reset','settings','import','help','goals','exit','rules'].includes(modal))return;
 millis+=250*speed;if(millis<1000)return;
 while(millis>=1000){advance();millis-=1000}
 dirty=true;paint()
