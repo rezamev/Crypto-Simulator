@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const source=['engine','loans','events'].map(n=>fs.readFileSync('work/'+n+'.js','utf8')).join('\n');
+const source=['engine','loans','events','achievements'].map(n=>fs.readFileSync('work/'+n+'.js','utf8')).join('\n');
 function near(a,b){assert.ok(Math.abs(a-b)<1e-6,a+' != '+b)}
 function signal(){}
 eval(source+`

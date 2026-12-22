@@ -31,7 +31,7 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('output
    a.news=a.news.filter(n=>n.scenario===undefined);a.events=a.news;
    localStorage.setItem(V2,JSON.stringify(a));localStorage.removeItem(KEY);dirty=false`);
   await p.reload();await run('setSpeed(0)');
-  assert.deepEqual(await run('[s.version,s.initial,s.followers,s.positions.length,s.loan]'),[3,10000,700,1,null]);
+  assert.deepEqual(await run('[s.version,s.initial,s.followers,s.positions.length,s.loan]'),[4,10000,700,1,null]);
   assert.deepEqual(errors,[]);console.log('PASS UI loan lifecycle, news, negative cash reload, v1.1 migration')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -3,7 +3,7 @@ function pack(){
 return JSON.stringify({...s,coins:s.coins.map(c=>({...c,bars:c.bars.map(b=>b.map((v,i)=>i===4?Math.round(v):+v.toPrecision(10)))}))})
 }
 function valid(a){
-if(!a||![1,2,3].includes(a.version)||a.coins?.length!==8||!Number.isSafeInteger(a.t)||a.t<0)return false;
+if(!a||![1,2,3,4].includes(a.version)||a.coins?.length!==8||!Number.isSafeInteger(a.t)||a.t<0)return false;
 if(a.version===1){a.initial=10000;a.positions=[];a.version=2}
 if(a.version===2)Object.assign(a,{version:3,loan:null,loanNotice:null,loanHistory:[],interestCost:0,recentScenarios:[],nextScenario:a.t+8});
 if(!validCredit(a)||!Number.isSafeInteger(a.nextScenario)||!Array.isArray(a.recentScenarios)||a.recentScenarios.length>20||!a.recentScenarios.every(i=>Number.isInteger(i)&&scenarios[i]))return false;
@@ -15,12 +15,15 @@ const symbol=o=>Number.isInteger(o.i)&&o.i>=0&&o.i<8;
 if(![10000,START].includes(a.initial)||!Array.isArray(a.positions)||a.positions.length>50)return false;
 if(!a.positions.every(p=>symbol(p)&&nums(p,'id dir entry margin lev t')&&Number.isSafeInteger(p.id)&&p.id>0&&p.id<a.nextID&&[1,-1].includes(p.dir)&&Number.isInteger(p.lev)&&p.lev>=1&&p.lev<=30&&p.entry>0&&p.margin>0&&Number.isFinite(sizeOf(p)*a.coins[p.i].p)))return false;
 if(new Set(a.positions.map(p=>p.id)).size!==a.positions.length)return false;
+if(!a.trades.every(o=>o.netResult===undefined||Number.isFinite(o.netResult)))return false;
 if(!a.trades.every(o=>o.type!=='合约'||(['开','平','强平','还贷'].includes(o.action)&&[1,-1].includes(o.dir)&&Number.isInteger(o.lev)&&o.lev>=1&&o.lev<=30&&Number.isFinite(o.paid))))return false;
 if(!a.orders.every(o=>symbol(o)&&nums(o,'q p t id')&&o.q>0&&o.p>0&&typeof o.buy==='boolean')||!a.trades.every(o=>symbol(o)&&nums(o,'q p t cost pnl')))return false;
 if(!a.posts.every(o=>symbol(o)&&nums(o,'t dir reach agree buyers seen acted p flow res')&&(!o.res||nums(o,'gain return'))&&typeof o.body==='string'))return false;
 if(!a.posts.every(o=>Array.isArray(o.groups)&&o.groups.length===3&&o.groups.every(g=>nums(g,'reads yes total size pace seen acted')&&g.pace>0)))return false;
 if(![...a.news,...a.events].every(validNews))return false;
 if(a.cash<0&&(a.positions.length||a.orders.length||a.coins.some(c=>c.q>0)||a.loan))return false;
+if(a.version===3)migrateCareer(a);
+if(!validCareer(a))return false;
 a.events=a.events.map(e=>a.news.find(n=>n.t===e.t&&n.title===e.title)||e);
 return true
 }
@@ -35,8 +38,8 @@ try{const json=localStorage.getItem(KEY)??localStorage.getItem(V2)??localStorage
 catch{saveFailed=true;$('saveState').textContent='无法读取本机存档，请导出备份'}
 createGame()
 }
-function settings(){show('settings','存档与设置','<h3>本机单机版　v1.2.0</h3><p>游戏每 15 秒、交易后与关闭时自动保存。存档仅保存在此浏览器，移动文件或清除浏览数据前请导出备份。</p><div class="row"><button class="secondary" data-act="export">导出存档</button><button class="secondary" data-act="import">导入存档</button></div><p id="feedback"></p><h3>重新开局</h3><p>新开局为 100,000 USDT、0 粉丝。此操作将清空持仓、订单和社交记录。</p><button class="secondary down" data-act="reset">重新开局</button>')}
-function restart(data){s=data;if(!s)createGame();active=0;sort=offset=filter=ledger=0;buy=true;limit=false;contract=false;lev=1;closeModal();setSpeed(1);setTrade();goto(0);save()}
+function settings(){show('settings','存档与设置','<h3>本机单机版　v1.3.0</h3><p>游戏每 15 秒、交易后与关闭时自动保存。存档仅保存在此浏览器，移动文件或清除浏览数据前请导出备份。</p><div class="row"><button class="secondary" data-act="export">导出存档</button><button class="secondary" data-act="import">导入存档</button></div><p id="feedback"></p><h3>重新开局</h3><p>新开局为 100,000 USDT、0 粉丝。此操作会清空成就、兼职进度、持仓、订单和社交记录。</p><button class="secondary down" data-act="reset">重新开局</button>')}
+function restart(data){s=data;if(!s)createGame();resetBadges();active=0;sort=offset=filter=ledger=0;buy=true;limit=false;contract=false;lev=1;closeModal();setSpeed(1);setTrade();goto(0);save()}
 let pending;
 $('loadFile').onchange=async e=>{
 const file=e.target.files[0];if(!file)return;e.target.value='';
@@ -47,7 +50,7 @@ try{
 }catch{if($('feedback'))$('feedback').textContent='存档无效或版本不符，当前游戏未更改。'}
 };
 function paint(){
-overview();paintBill();
+overview();paintBill();paintCareer();
 if(page===3)renderCredit();
 if(page===0){renderPairs();renderQuote();chart();estimate();renderLedger();wire()}
 if(page===1)renderSocial();
@@ -57,7 +60,7 @@ if(modal==='post'&&$('postError')){const n=s.posts.length?30-s.t+s.posts[0].t:0;
 }
 function goto(n){
 page=n;each('nav button',el=>el.classList.toggle('on',+el.dataset.page===n));
-['terminal','community','portfolio','credit'].forEach((id,k)=>$(id).hidden=n!==k);paint();window.scrollTo(0,0)
+['terminal','community','portfolio','credit','badges'].forEach((id,k)=>$(id).hidden=n!==k);paint();window.scrollTo(0,0)
 }
 function choose(i,selling=false){
 active=i;offset=0;buy=!selling;if(selling)contract=false;setTrade();closeModal();
@@ -65,7 +68,7 @@ if(page)goto(0);else paint();
 if(selling||innerWidth<735)document.querySelector(selling?'.ticket':'.chart').scrollIntoView({block:'nearest'})
 }
 const actions={
-help,settings,post,close:closeModal,
+help,settings,post,close:closeModal,...badgeActions,
 borrow:()=>creditDialog(false),repay:()=>creditDialog(true),
 dismissBill:()=>{s.loanNotice=null;paintBill();save()},
 loanAll:()=>{loanFill(1)},loanHalf:()=>{loanFill(.5)},
@@ -137,9 +140,9 @@ window.addEventListener('pointercancel',()=>pressing=false);
 setInterval(()=>{
 if(document.hidden||!speed||pressing||stale||['credit','reset','settings','import','help','goals','exit','rules'].includes(modal))return;
 millis+=250*speed;if(millis<1000)return;
-const beforeLoan=s.loan;
+const beforeLoan=s.loan,working=atWork();
 while(millis>=1000){advance();millis-=1000}
-dirty=true;paint();if(beforeLoan&&!s.loan)save()
+dirty=true;paint();if((beforeLoan&&!s.loan)||(working&&!atWork()))save()
 },250);
 setInterval(()=>{if(dirty)save()},15000);
 window.addEventListener('pagehide',()=>{if(dirty)save()});

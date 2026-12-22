@@ -19,10 +19,12 @@ function amortize(){
  l.since=s.t
 }
 function loanLog(kind,amount,interest=0,spot=0,contracts=0,cancelled=0){
- s.loanHistory.unshift({kind,t:s.t,amount,interest,spot,contracts,cancelled,cash:s.cash,balance:debt()});
- s.loanHistory.length=Math.min(50,s.loanHistory.length)
+ s.loanHistory.unshift({kind,t:s.t,amount,interest,spot,contracts,cancelled,cash:s.cash,balance:debt(),principal:s.loan?.principal||0});
+ s.loanHistory.length=Math.min(50,s.loanHistory.length);
+ trackLoan(s.career,s.loanHistory[0]);award(s)
 }
 function borrow(amount,hours){
+ if(atWork())return '兼职期间无法借款，请先交班';
  if(!Number.isFinite(amount)||amount<1||amount!==cents(amount))return '借款至少 1 USDT，最多两位小数';
  if(!s.loan&&!TERMS.includes(hours))return '请选择借款期限';
  if(amount>availableCredit())return '超出当前可借额度';
@@ -71,7 +73,7 @@ function collectLoan(){
 function loanTick(){
  const l=s.loan;if(!l)return;
  const diff=cents(accrued(l,s.t)-accrued(l,s.t-1));
- l.interest=cents(l.interest+diff);s.stats.real-=diff;s.interestCost=cents(s.interestCost+diff);
+ l.interest=cents(l.interest+diff);s.stats.real-=diff;trackReal(s);s.interestCost=cents(s.interestCost+diff);
  if(s.t>=l.due)collectLoan();
  else if([60,10].includes(dueIn()))signal('借款将在 '+dueIn()+' 个游戏分钟后到期，请检查现金余额')
 }

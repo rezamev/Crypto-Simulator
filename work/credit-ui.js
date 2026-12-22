@@ -29,11 +29,11 @@ function renderCredit(){
  '<div class="line small"><span>已用 '+cashText(debt())+'</span><span>总额度 '+cashText(credit())+'</span></div>'+
  '<div class="creditBar"><div style="width:'+ratio+'%"></div></div>'+
  '<p>额度跟随净资产变化。借入的现金同时计入负债，不能用借来的钱增加额度。</p>'+
- '<div class="row"><button class="cta" data-act="borrow" '+(availableCredit()<1?'disabled':'')+'>'+(l?'追加借款':'借入资金')+'</button><button class="secondary" data-act="repay" '+(!l||free()<.01?'disabled':'')+'>提前还款</button></div></div>'+
+ '<div class="row"><button class="cta" data-act="borrow" '+(atWork()||availableCredit()<1?'disabled':'')+'>'+(l?'追加借款':'借入资金')+'</button><button class="secondary" data-act="repay" '+(!l||free()<.01?'disabled':'')+'>提前还款</button></div></div>'+
  '<div class="card pad"><div class="line"><h2>当前账单</h2><span class="creditLabel '+(gap?'down':'')+'">'+(l?'剩余 '+durationText(dueIn()):'无借款')+'</span></div>'+
  billRow('未还本金',cashText(l?.principal||0))+billRow('未还利息',cashText(l?.interest||0))+billRow('到期时间',l?billDate(l.due):'—')+
  billRow('预计到期应还',cashText(projected()),'warning')+billRow('持有现金（含冻结）',cashText(s.cash))+
- '<div class="creditStatus '+(s.cash<0||gap?'risk':'')+'">'+(s.cash<0?'账户余额为负，无法借入或交易。可在设置中重新开局。':gap?'现金缺口 '+cashText(gap)+'，到期未补足将清仓全部持仓。':l?'当前现金足够还款。到期时如有需要会撤销冻结资金的买单。':'累计利息支出 '+cashText(s.interestCost))+'</div></div>'+
+ '<div class="creditStatus '+(s.cash<0||gap?'risk':'')+'">'+(s.cash<0?'账户余额为负，无法借入或交易。前往成就页参加兼职，抵清负余额后可重新交易。':gap?'现金缺口 '+cashText(gap)+'，到期未补足将清仓全部持仓。':l?'当前现金足够还款。到期时如有需要会撤销冻结资金的买单。':'累计利息支出 '+cashText(s.interestCost))+'</div></div>'+
  '<div class="card pad termsCard"><h2>借贷规则</h2><h3>01　期限与利息</h3><p>可选 6、24 或 72 个游戏小时。日息 0.5%，按分钟计单利。追加借款沿用首次到期时间。</p><h3>02　提前还款</h3><p>可以部分或全部偿还。先付利息再还本金，未产生的利息不收取。</p><h3>03　到期清仓</h3><p>到期现金不足，系统会撤销所有挂单、平掉所有合约并卖出全部现货，再扣除本息。余额可以为负。</p></div></div>';
  if(!$('creditTop'))$('credit').innerHTML='<div id="creditTop"></div><div class="card creditHistory"><div class="head"><h2>借贷流水</h2><small>最近 50 条 · USDT</small></div><div id="creditRows"></div></div>';
  $('creditTop').innerHTML=html;

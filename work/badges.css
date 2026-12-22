@@ -1,0 +1,46 @@
+#unlocked{position:fixed;bottom:70px;right:3%;z-index:12;border:1px solid #8d6d37;background:#292419;box-shadow:0 8px 35px #0005;color:#ffcf78;display:flex;gap:9px;align-items:center;padding:12px 17px;border-radius:12px;font-size:13px}
+#workNotice{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border:1px solid #395449;background:#122825;border-radius:12px;margin-bottom:var(--gap);gap:12px;color:#bdecdc}
+#workNotice button,.shiftCard button{white-space:nowrap;flex-shrink:0}
+#badges[hidden],#unlocked[hidden],#workNotice[hidden]{display:none}
+.badgeHero{display:grid;grid-template-columns:1fr 1.35fr;gap:var(--gap)}
+.badgeSummary,.shiftCard{padding:22px 26px}
+.badgeSummary{display:flex;align-items:center;gap:25px;background:radial-gradient(ellipse at 0 90%,#3c302033,transparent 72%),var(--panel)}
+.badgeSummary span,.badgeRing,.won .badgeFace,.won small{color:var(--gold)}
+.badgeRing{flex:none;display:grid;place-items:center;background:conic-gradient(var(--gold) var(--arc),#303441 0);border-radius:50%;width:96px;height:96px}
+.badgeRing div{display:grid;justify-items:center;align-content:center;gap:4px;background:#191e26;width:86px;height:86px;border-radius:50%}
+.badgeHero p,.badgeNote,.badgeTile p{color:#a6b4c6;font-size:13px;line-height:1.65;margin:9px 0}
+.shiftCard{display:flex;flex-direction:column;justify-content:space-between}
+.shiftCard.ready{background:linear-gradient(115deg,#15312e,var(--panel));border-color:#275447}
+.shiftCard .line{gap:8px;flex-wrap:wrap}
+.shiftCard button{background:var(--green);color:#0d231e;border-radius:7px;font-weight:700;padding:8px 14px}
+.badgeTools,.badgeFilters,.badgeTabs{display:flex;align-items:center}
+.badgeTools{margin:14px 0 0;justify-content:space-between;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.badgeTabs{gap:32px}
+.badgeTabs button{font-weight:600;padding:17px 0;border-bottom:3px solid transparent;color:var(--muted)}
+.badgeTabs button[aria-pressed=true]{color:var(--green);border-color:currentColor}
+.badgeTabs span{font:12px system-ui;opacity:.85;margin-left:5px}
+.badgeFilters{gap:3px}
+.badgeFilters button{font-size:12px;color:var(--muted);padding:6px 11px;border-radius:6px}
+.badgeFilters button[aria-pressed=true]{background:#263346;color:var(--text)}
+.badgeNote{margin:14px 0}
+.badgeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,294px),1fr));gap:13px}
+.badgeTile{position:relative;display:flex;align-items:center;gap:16px;padding:20px}
+.badgeFace{display:grid;place-items:center;flex:none;height:47px;width:43px;clip-path:polygon(50% 0,100% 23%,100% 76%,50% 100%,0 76%,0 23%);color:#889bb7;background:#222e40}
+.won{border-color:#54452f;background:linear-gradient(100deg,#26241fcc,var(--panel))}
+.won .badgeFace{background:linear-gradient(145deg,#73532c,#30271d)}
+.badgeTile h3{font-size:15px;margin:0}
+.badgeTile p{margin:5px 0 9px}
+.badgeTile small{display:flex;align-items:center;gap:4px;font-size:12px}
+.badgeMeter{position:absolute;inset:auto 0 0;height:3px;background:#242f41}
+.badgeMeter i{display:block;height:100%;background:var(--green)}
+.won .badgeMeter i{background:#ca9c51}
+.noBadges{grid-column:1/-1;text-align:center;padding:44px;color:var(--muted)}
+@media(max-width:1100px){.badgeSummary,.shiftCard{padding:18px}.badgeSummary{gap:15px}.badgeGrid{grid-template-columns:repeat(3,1fr)}.badgeTile{padding:16px;gap:12px}.badgeTabs{gap:18px}}
+@media(max-width:890px){.badgeGrid{grid-template-columns:repeat(2,1fr)}.badgeHero{grid-template-columns:1fr 1.2fr}.badgeRing{width:74px;height:74px}.badgeRing div{width:66px;height:66px}.badgeRing svg{height:22px}.badgeSummary{gap:12px}}
+@media(max-width:735px){.badgeHero{grid-template-columns:1fr}.badgeTools{margin-top:3px;border:0}.badgeTabs{width:100%;justify-content:space-between;gap:4px;border-bottom:1px solid var(--line)}.badgeTabs button{font-size:13px;padding:14px 0 10px}.badgeTabs span{margin-left:1px;font-size:11px}.badgeFilters{margin-top:10px}.badgeNote{font-size:12px;margin:10px 0}.badgeTile{padding:14px}.badgeSummary,.shiftCard{padding:15px}.badgeHero p{margin:6px 0;font-size:12px}#workNotice{padding:10px 12px;font-size:12px}.badgeGrid{gap:10px}}
+@media(max-width:580px){.badgeGrid{grid-template-columns:1fr}.badgeFace{width:38px;height:42px}.badgeTile p{margin:3px 0 5px}.badgeTile h3{font-size:14px}.badgeTile p,.badgeTile small{font-size:12px}}
+@media(max-width:370px){nav{gap:7px}.badgeTabs span{display:block}#clock{font-size:11px}}
+
+.badgeRecords{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:16px 20px;margin-bottom:14px}
+.badgeRecords b{display:block;margin-top:4px;overflow-wrap:anywhere;font-size:16px}
+@media(max-width:735px){.badgeRecords{grid-template-columns:1fr 1fr;padding:12px;gap:12px}.badgeRecords b{font-size:13px}}

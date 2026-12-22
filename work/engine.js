@@ -28,9 +28,12 @@ function logContract(p,action,amount,paid,pnl){
  s.trades.unshift({i:p.i,t:s.t,q:amount,p:mark,cost:amount*mark,buy:(action==='开')===(p.dir===1),
   type:'合约',action,dir:p.dir,lev:p.lev,paid,pnl});
  s.trades.length=Math.min(s.trades.length,200);
+ if(action!=='开')s.trades[0].netResult=pnl-amount*p.entry*fee;
+ trackTrade(s,s.trades[0]);
 }
 function openPosition(i,dir,lev,margin){
- if(s.cash<0)return '余额为负，无法开仓';
+ if(atWork())return '兼职期间无法开仓，请先交班';
+ if(s.cash<0)return '余额为负，可在成就页参加兼职';
  if(!Number.isInteger(i)||!s.coins[i]||![1,-1].includes(dir))return '请选择方向和币种';
  if(!Number.isInteger(lev)||lev<1||lev>30)return '请选择 1× 至 30× 的整数杠杆';
  if(!Number.isFinite(margin)||margin<1)return '最低保证金为 1 USDT';
@@ -48,6 +51,7 @@ function settle(p,part,forced=false){
  const gross=Math.max(0,margin+unrealized(p)*part);
  const paid=Math.min(gross,amount*mark*fee),net=gross-paid;
  s.cash+=net;
+ if(part<1)peak(s.career,'partial');
  if(part===1)s.positions.splice(idx,1);else p.margin-=margin;
  logContract(p,forced==='还贷'?'还贷':forced?'强平':'平',amount,paid,net-margin);
  return net-margin
@@ -63,7 +67,7 @@ function checkMargin(i){
 }
 function change(c){return (c.p/c.bars[Math.max(0,c.bars.length-1441)][3]-1)*100}
 function createGame(seed=Date.now()){
-s={version:3,loan:null,loanHistory:[],interestCost:0,loanNotice:null,recentScenarios:[],nextScenario:160,initial:START,seed:46,t:-3419,cash:START,followers:0,positions:[],rep:60,orders:[],trades:[],news:[],posts:[],events:[],next:25,nextID:1,done:[],equity:[START],stats:{fees:0,real:0,trades:0,hits:0,posts:0},cycle:0,market:0,coins:coins.map(a=>({p:a[2],q:0,cost:0,bars:[],trend:0,shock:0,heat:0}))};
+s={version:4,career:newCareer(),loan:null,loanHistory:[],interestCost:0,loanNotice:null,recentScenarios:[],nextScenario:160,initial:START,seed:46,t:-3419,cash:START,followers:0,positions:[],rep:60,orders:[],trades:[],news:[],posts:[],events:[],next:25,nextID:1,done:[],equity:[START],stats:{fees:0,real:0,trades:0,hits:0,posts:0},cycle:0,market:0,coins:coins.map(a=>({p:a[2],q:0,cost:0,bars:[],trend:0,shock:0,heat:0}))};
 while(s.t<0) advance(true);
 s.seed=(seed^s.seed)>>>0;
 news(2,'多家基金将 SOL 纳入新一期观察名单',1,0.7,-24,'机构动态');
@@ -99,6 +103,7 @@ if(buy){s.cash-=f.total+paid;c.cost+=f.total+paid;c.q+=f.q}
 else{const base=c.cost*(f.q/c.q);pnl=f.total-paid-base;s.stats.real+=pnl;s.cash+=f.total-paid;c.cost-=base;c.q-=f.q;if(c.q*c.p<1e-8){c.q=0;c.cost=0}}
 s.cash=Math.max(0,s.cash);s.stats.fees+=paid;s.stats.trades++;
 s.trades.unshift({i,buy,q:f.q,p:f.avg,cost:f.total,t:s.t,type,pnl});s.trades.length=Math.min(200,s.trades.length);
+trackTrade(s,s.trades[0]);
 record(i,f.p,f.total);
 c.shock+=cap((buy?1:-1)*f.total/coins[i][5],-6,6)*.00008;
 }
@@ -114,12 +119,13 @@ fill(o.i,o.buy,f,'限价');signal(coins[o.i][0]+' 限价'+(o.buy?'买入':'卖�
 }
 }}
 function order(i,buy,amt,limit){
-if(s.cash<0)return '余额为负，无法下单';
+if(atWork())return '兼职期间无法交易，请先交班';
+if(s.cash<0)return '余额为负，可在成就页参加兼职';
 if(!(amt>0&&Number.isFinite(amt))||!(limit>=0&&Number.isFinite(limit)))return '请输入有效的价格和数量';
 if(!buy&&free(i)<=0)return '可卖数量不足';
 if(amt>(free(buy?-1:i)/(buy?1+fee:1))+1e-8)return buy?'可用资金不足，需预留手续费':'可卖数量不足';
 if(!buy)amt=Math.min(amt,free(i));
-if(amt*(buy?1:limit||s.coins[i].p)<.01)return '单笔金额需达到 0.01 USDT';
+if(amt*(buy?1:limit||s.coins[i].p)<.01&&(buy||limit||amt!==s.coins[i].q))return '单笔金额需达到 0.01 USDT';
 if(limit){
  if(limit<s.coins[i].p*.02||limit>s.coins[i].p*20)return '限价应在现价的 2% 至 20 倍之间';
  if(s.orders.length>=30)return '最多同时挂 30 笔委托';
@@ -228,10 +234,10 @@ const missions=[
 ['在广场发布一条观点',()=>s.stats.posts>0,150],
 ['成功预测一次走势',()=>s.stats.hits>0,250],
 ['累计已实现盈利达到 100 U',()=>s.stats.real>=100,400],
-['账户净资产增长 20%',()=>value()>=s.initial*1.2,800],
+['账户净资产增长 20%',()=>value()-aidTotal()>=s.initial*1.2,800],
 ['关注者达到 3,000 人',()=>s.followers>=3000,1000],
-['账户净资产翻倍',()=>value()>=s.initial*2,2000]];
-function evaluate(){missions.forEach(([label,test,bonus],k)=>{if(!s.done.includes(k)&&test()){s.done.push(k);s.followers+=bonus;signal('达成目标 · '+label+'，粉丝 +'+bonus)}})}
+['账户净资产翻倍',()=>value()-aidTotal()>=s.initial*2,2000]];
+function evaluate(){award(s);missions.forEach(([label,test,bonus],k)=>{if(!s.done.includes(k)&&test()){s.done.push(k);s.followers+=bonus;signal('达成目标 · '+label+'，粉丝 +'+bonus)}})}
 function advance(pre=false){
 s.t++;
 const press=coins.map(()=>0),headline=coins.map(()=>0);
@@ -261,6 +267,6 @@ s.coins.forEach((c,i)=>{
  c.bars.push([p,Math.max(end,p)+rand()*w,Math.min(p,end)-rand()*w,end,amount]);
  c.p=end;if(c.bars.length>3420)c.bars.shift()
 });
-if(!pre){loanTick();checkMargin();match();evaluate();if(s.t%5===0){s.equity.push(value());if(s.equity.length>288)s.equity.shift()}}
+if(!pre){shiftTick();loanTick();checkMargin();match();evaluate();if(s.t%5===0){s.equity.push(value());if(s.equity.length>288)s.equity.shift()}}
 }
 function mood(){return Math.round(cap(50+sum(s.coins.map(c=>change(c)*1.15+c.heat*.65))/8,1,99))}

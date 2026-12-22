@@ -53,7 +53,7 @@ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b);
   await run(`createGame();s.cash=s.initial=10000;s.followers=321;s.equity=[10000];order(0,true,500,0);
    const oldSave=JSON.parse(pack());oldSave.version=1;delete oldSave.initial;delete oldSave.positions;localStorage.setItem(LEGACY,JSON.stringify(oldSave));localStorage.removeItem(KEY);dirty=false`);
   await p.reload();await run('setSpeed(0)');
-  assert.deepEqual(await run('[s.version,s.initial,s.followers,s.positions.length,s.coins[0].q>0]'),[3,10000,421,0,true]);
+  assert.deepEqual(await run('[s.version,s.initial,s.followers,s.positions.length,s.coins[0].q>0]'),[4,10000,421,0,true]);
   close(await run('value()-s.initial-floating()-s.stats.real'),0);
   assert.deepEqual(errors,[]);console.log('PASS contracts, fees, liquidation, isolated collateral, 60 directions/leverage cases, legacy save');
  }finally{await browser.close()}

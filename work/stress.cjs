@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('node:assert/strict');
-const engine=['engine','loans','events'].map(n=>fs.readFileSync('work/'+n+'.js','utf8')).join('\n');
+const engine=['engine','loans','events','achievements'].map(n=>fs.readFileSync('work/'+n+'.js','utf8')).join('\n');
 eval(engine+`
 function signal(){}
 createGame(42);s.seed=1273534;
